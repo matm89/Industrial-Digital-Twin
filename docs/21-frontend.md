@@ -48,6 +48,19 @@ Los formularios se generan a partir del OpenAPI del backend (`/openapi.json`): t
 cerradas, valores por defecto y descripciones salen del modelo Pydantic, así que el FE no duplica
 reglas (`schema.ts`, `SchemaForm.tsx`). Campos anidados u opcionales complejos se editan como JSON.
 
+## Unidades de ingeniería
+El BE trabaja siempre en SI; **el FE convierte** al mostrar y al enviar (`units.ts`, `UnitInput.tsx`).
+- Cada campo numérico con magnitud lleva un selector de unidad: presión (Pa, kPa, bar, MPa, psi),
+  longitud, área, volumen, temperatura (K, °C, °F), tiempo, potencia, caudal másico y volumétrico,
+  velocidad. La magnitud se deduce del sufijo del campo (`_pa`, `_w`, `_kg_s`, `_s`, `_m`, `_k`…) o,
+  en sensores, de la unidad SI del tipo (`range_min/max`, `offset`, `noise_std`, valor forzado).
+- `offset` y `noise_std` se convierten como **diferencias** (0 °C ≠ 0 K de offset).
+- Los valores de presión son absolutos: no hay conversión manométrica.
+- La unidad elegida se recuerda por magnitud en el navegador; la tabla de parámetros muestra los
+  valores en esa unidad (el valor SI va en el tooltip). Forzados de sensor y comandos de la pantalla
+  de simulación también usan el selector.
+- Sin selector (valor tal cual): fracciones, ganancias, `kv_max_m3h` y el JSON de curvas.
+
 - **Parámetros**: pestaña Parámetros → «Editar parámetros» (nombre y todos los parámetros menos
   `id` y `kind`). Guarda con `PUT /plant/components/{id}`; si el cambio rompe la integridad de la
   planta (409) o el modelo (422), el error se muestra con el campo y no se guarda.

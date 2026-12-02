@@ -3,6 +3,8 @@ import { api, describeError } from "../api";
 import { Empty, Message } from "../components";
 import { ForcingsPanel } from "./Forcings";
 import type { Signal, SimEvent, SimSignals, SimState } from "../types";
+import { UnitInput } from "../UnitInput";
+import { quantityOfSI } from "../units";
 
 const STATUS: Record<SimState["status"], string> = {
   unloaded: "Sin modelo",
@@ -164,11 +166,12 @@ export function SimulationPage() {
                           </button>
                         ) : (
                           <>
-                            <input
+                            <UnitInput
                               className="num-in"
                               value={drafts[s.id] ?? ""}
+                              quantity={quantityOfSI(s.unit)}
                               placeholder={sent[s.id] === undefined ? "0" : String(sent[s.id])}
-                              onChange={(e) => setDrafts((p) => ({ ...p, [s.id]: e.target.value }))}
+                              onChange={(v) => setDrafts((p) => ({ ...p, [s.id]: v }))}
                             />{" "}
                             <button
                               className="btn"

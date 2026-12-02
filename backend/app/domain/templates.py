@@ -108,7 +108,7 @@ BUILTIN_TEMPLATES: tuple[ComponentTemplate, ...] = (
         "Válvula proporcional",
         "Consigna de posición 0..1, carrera 10 s. El fluido se elige al añadirla",
         fluid="water",  # solo para validar la plantilla; el fluido se pide al crear la instancia
-        actuation="modulating",
+        actuation="proportional",
         stroke_time_s=10.0,
         **_VALVE,
     ),

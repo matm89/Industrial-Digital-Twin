@@ -1,6 +1,8 @@
 import { Filter } from "./components";
 import { boolLabels, optionLabel } from "./labels";
 import type { Draft, Field } from "./schema";
+import { UnitInput } from "./UnitInput";
+import { quantityOfKey, quantityOfSI } from "./units";
 
 /** Formulario genérico: un campo por entrada de `fields`, en ese orden. */
 export function SchemaForm(props: {
@@ -10,6 +12,8 @@ export function SchemaForm(props: {
   /** Restringe las opciones de un campo de lista (p. ej. el tipo de sensor). */
   options?: Record<string, string[]>;
   locked?: string[];
+  /** Unidad SI de campos cuya magnitud no se deduce del nombre (p. ej. range_min según el tipo). */
+  units?: Record<string, { si: string; delta?: boolean }>;
 }) {
   return (
     <div className="sform">
@@ -53,6 +57,20 @@ export function SchemaForm(props: {
               value={String(value)}
               placeholder={f.nullable ? "vacío = sin valor" : "JSON"}
               onChange={(e) => set(e.target.value)}
+            />
+          );
+        } else if (f.kind === "number") {
+          const u = props.units?.[f.key];
+          const q = u ? quantityOfSI(u.si) : quantityOfKey(f.key);
+          input = (
+            <UnitInput
+              key={`${f.key}:${q?.id ?? ""}`}
+              value={String(value)}
+              onChange={set}
+              quantity={q}
+              delta={u?.delta}
+              disabled={locked}
+              placeholder={f.nullable ? "opcional" : undefined}
             />
           );
         } else {

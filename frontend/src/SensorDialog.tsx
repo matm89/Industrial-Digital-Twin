@@ -130,6 +130,18 @@ export function SensorDialog(props: {
     .map((k) => allFields.find((f) => f.key === k))
     .filter((f): f is Field => f !== undefined);
   const kindInfo = (digital ? kinds?.d : kinds?.a)?.[kind];
+  // Escala, offset, ruido y valor forzado van en la unidad SI del tipo de sensor.
+  const sensorUnits = useMemo(() => {
+    const si = !digital && kindInfo?.unit ? kindInfo.unit : "";
+    if (!si) return undefined;
+    return {
+      range_min: { si },
+      range_max: { si },
+      simulated_value: { si },
+      offset: { si, delta: true },
+      noise_std: { si, delta: true },
+    };
+  }, [digital, kindInfo?.unit]);
   const options: Record<string, string[]> = { kind: allowed, port: ["suction", "discharge"] };
   if (kind === "AI") options.source_variable = vars[comp.kind] ?? [];
 
@@ -206,6 +218,7 @@ export function SensorDialog(props: {
           onChange={change}
           options={options}
           locked={existing ? ["id", "kind"] : []}
+          units={sensorUnits}
         />
       )}
     </Modal>

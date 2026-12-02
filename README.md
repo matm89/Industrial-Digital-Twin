@@ -40,7 +40,7 @@ digital configura y diagnostica el simulador; no sustituye al SCADA.
 Versión 0.10.1. Backend con componentes (depósitos de agua y gas, válvulas, motores, compresores),
 sensores analógicos y digitales con fallos y forzados, catálogo y plantillas, motor de simulación en
 tiempo real, mapping de señales y adaptadores reales S7comm y OPC UA. Frontend con cuatro
-pantallas. 556 tests. Los ids de equipos y sensores admiten tags de planta como `03-XV-101`.
+pantallas. 557 tests. Los ids de equipos y sensores admiten tags de planta como `03-XV-101`.
 
 Verificado con servidores de software (python-snap7 y asyncua). **Pendiente:** la prueba de
 laboratorio (OpenPLC v4 y S7-1500 real), OPC UA con certificados y suscripciones, y el empaquetado

@@ -277,7 +277,7 @@ def test_flow_increases_monotonically_with_opening() -> None:
     flows = []
     for sp in (0.2, 0.4, 0.6, 0.8, 1.0):
         plant = water_plant()
-        plant["components"][1] = valve("v1", "water", actuation="modulating", stroke_time_s=1.0)
+        plant["components"][1] = valve("v1", "water", actuation="proportional", stroke_time_s=1.0)
         r = run(engine(plant), 5.0, {"v1.position_sp": sp})
         flows.append(r.process["v1"]["flow"])
     assert all(a < b for a, b in zip(flows, flows[1:], strict=False))
@@ -481,7 +481,7 @@ def test_invalid_inputs_are_rejected_without_side_effects() -> None:
     assert eng.get_state().commands["v1.open_cmd"] is False
     assert eng.get_state().time_s == 0.0
     plant = water_plant()
-    plant["components"][1] = valve("v1", "water", actuation="modulating")
+    plant["components"][1] = valve("v1", "water", actuation="proportional")
     eng2 = engine(plant)
     for bad in ({"v1.position_sp": math.nan}, {"v1.position_sp": True}, {"v1.open_cmd": True}):
         with pytest.raises(SimulationError):

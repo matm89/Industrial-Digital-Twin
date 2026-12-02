@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, describeError } from "../api";
 import { Empty, Message } from "../components";
 import type { ForcingsView, SimSignals } from "../types";
+import { UnitInput } from "../UnitInput";
+import { quantityOfSI } from "../units";
 
 const LINE_ANALOG = ["none", "open_circuit", "short_circuit", "intermittent"];
 const LINE_DIGITAL = ["none", "open_circuit", "short_circuit"];
@@ -106,11 +108,12 @@ export function ForcingsPanel({ loaded, data }: { loaded: boolean; data: SimSign
                     <td className="c">
                       {s.mode === "simulated" && <span className="chip warn">forzado {fmt(s.simulated_value)}</span>}
                       {s.mode === "curve" && <span className="chip">curva</span>}{" "}
-                      <input
+                      <UnitInput
                         className="num-in"
                         value={draftOf(s.id)}
-                        placeholder="valor SI"
-                        onChange={(e) => setDrafts((p) => ({ ...p, [s.id]: e.target.value }))}
+                        quantity={quantityOfSI(s.unit)}
+                        placeholder="valor"
+                        onChange={(v) => setDrafts((p) => ({ ...p, [s.id]: v }))}
                       />{" "}
                       <button
                         className="btn"

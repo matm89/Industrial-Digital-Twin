@@ -6,7 +6,7 @@ dispositivos físicos simulados; la lógica de enclavamiento permanece en el PLC
 
 from typing import Annotated, ClassVar, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
 from app.domain.fluids import Fluid, Gas
 from app.domain.signals import Signal, SignalSpec
@@ -139,16 +139,22 @@ class GasTank(ComponentBase):
         return self
 
 
+def _legacy_actuation(value: object) -> object:
+    """Compatibilidad: las plantas guardadas antes de v0.11.0 usan `modulating`."""
+    return "proportional" if value == "modulating" else value
+
+
 class Valve(ComponentBase):
     label: ClassVar[str] = "Válvula"
-    summary: ClassVar[str] = (
-        "Válvula on/off o proporcional (modulante) con finales de carrera y fallo seguro."
-    )
+    summary: ClassVar[str] = "Válvula on/off o proporcional con finales de carrera y fallo seguro."
 
     kind: Literal["valve"] = "valve"
     fluid_type: Fluid = Field(alias="fluid", description="Fluido que maneja")
-    actuation: Literal["on_off", "modulating"] = Field(
-        description="on_off = todo/nada (open_cmd); modulating = proporcional (position_sp 0..1)"
+    actuation: Annotated[Literal["on_off", "proportional"], BeforeValidator(_legacy_actuation)] = (
+        Field(
+            description="on_off = todo/nada (open_cmd); proportional = consigna de posición 0..1 "
+            "(position_sp). El valor antiguo `modulating` se acepta al cargar y se normaliza"
+        )
     )
     kv_max_m3h: float = Field(gt=0, description="Kv a apertura máxima (m³/h)")
     stroke_time_s: float = Field(gt=0, description="Tiempo de carrera completa 0→1 (s)")

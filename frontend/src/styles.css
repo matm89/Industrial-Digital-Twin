@@ -152,3 +152,8 @@ textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--line); b
 .forcings tr.altered td { background: #fff7e0; }
 .chip.warn { background: #fff1d6; color: #7a5300; }
 .cols .forcings .grid-wrap { max-height: 320px; }
+.unit-in { display: inline-flex; gap: 2px; align-items: center; }
+.unit-in select { flex: 0 0 62px; width: 62px; min-width: 0; }
+.unit-in { min-width: 0; }
+.sform .unit-in { flex: 1; }
+.sform .unit-in input { flex: 1 1 auto; min-width: 0; width: 0; }

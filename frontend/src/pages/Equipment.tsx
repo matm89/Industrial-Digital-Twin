@@ -3,6 +3,7 @@ import { api, describeError } from "../api";
 import { ParamsEditor } from "../ParamsEditor";
 import { SensorDialog } from "../SensorDialog";
 import { fieldsOf, loadSchemas, schemaByKind, type Schemas } from "../schema";
+import { formatIn, preferredUnit, quantityOfKey } from "../units";
 import { optionLabel } from "../labels";
 import { Empty, Filter, HeadField, Message, Modal, SearchIcon, StateIcon, Tabs } from "../components";
 import type {
@@ -29,6 +30,14 @@ function stateOf(id: string, issues: Issue[]): State {
   const own = issues.filter((i) => i.path.split(".").includes(id));
   if (own.some((i) => i.severity === "error")) return "bad";
   return own.length > 0 ? "warn" : "ok";
+}
+
+/** Parámetro con su unidad preferida (el valor SI va en el tooltip del navegador). */
+function showParam(key: string, value: Json | undefined) {
+  const q = quantityOfKey(key);
+  if (!q || typeof value !== "number") return show(value);
+  const u = preferredUnit(q);
+  return <span title={`${value} ${q.units[0].label}`}>{formatIn(u, value)} {u.label}</span>;
 }
 
 function show(value: Json | undefined): string {
@@ -344,7 +353,7 @@ function Detail(props: {
                     <thead><tr><th className="num" /><th>Parámetro</th><th>Valor</th></tr></thead>
                     <tbody>
                       {params.map(([k, v], i) => (
-                        <tr key={k}><td className="num">{i + 1}</td><td className="mono">{k}</td><td>{show(v)}</td></tr>
+                        <tr key={k}><td className="num">{i + 1}</td><td className="mono">{k}</td><td>{showParam(k, v)}</td></tr>
                       ))}
                     </tbody>
                   </table>
