@@ -597,12 +597,12 @@ function AddDialog(props: { onClose: () => void; onDone: (id: string) => void | 
       </Filter>
       {chosen && <p className="hint">{chosen.description}</p>}
       <Filter label="ID">
-        <input value={id} onChange={(e) => setId(e.target.value)} placeholder="p. ej. tank_01" />
+        <input value={id} onChange={(e) => setId(e.target.value)} placeholder="p. ej. 03-XV-101" />
       </Filter>
       <Filter label="Nombre">
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="opcional" />
       </Filter>
-      <p className="hint">El ID es estable (minúsculas, números y «_»); no es un tag del PLC.</p>
+      <p className="hint">El ID es estable (letras, números, «-» y «_», hasta 64 caracteres); no es un tag del PLC.</p>
     </Modal>
   );
 }

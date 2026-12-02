@@ -13,7 +13,7 @@ from app.domain.flows import WATER_DENSITY, G
 from app.domain.sensors import KIND_INFO, Sensor
 from app.domain.signals import Signal
 
-PORT_REF_PATTERN = r"^[a-z][a-z0-9_]{0,39}\.(inlet|outlet)$"
+PORT_REF_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}\.(inlet|outlet)$"
 
 
 # Errores que no impiden guardar un borrador; solo bloquean la ejecución.

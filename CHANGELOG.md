@@ -12,6 +12,17 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 - Empaquetado como .exe/Linux (PyInstaller + pywebview): aplazado hasta tener un MVP aceptable
   con BE y FE.
 
+## [0.10.1] - 2026-12-02
+
+### Cambiado
+- Los ids de equipos, sensores y puertos admiten tags de planta como `03-XV-101`: letras
+  (mayúsculas y minúsculas), números, `-` y `_`, empiezan por letra o número y llegan a 64
+  caracteres (antes: minúscula inicial, solo `a-z0-9_`, máximo 40). El punto sigue reservado como
+  separador de `id.puerto` y de `id.señal`. Los ids existentes siguen siendo válidos.
+- Pista del diálogo de alta de equipos actualizada.
+- 18 tests nuevos (540 → 558), incluida una planta completa con ids tipo tag por API, simulación y
+  forzados.
+
 ## [0.10.0] - 2026-12-02
 
 ### Añadido

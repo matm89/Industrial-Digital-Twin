@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.domain.fluids import Fluid, Gas
 from app.domain.signals import Signal, SignalSpec
 
-ID_PATTERN = r"^[a-z][a-z0-9_]{0,39}$"
+ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"  # admite tags de planta como 03-XV-101
 PORTS: tuple[str, ...] = ("inlet", "outlet")
 
 
