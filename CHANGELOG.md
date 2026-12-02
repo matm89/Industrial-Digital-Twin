@@ -4,16 +4,22 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
-### Añadido
-- OPC UA: NodeId por URI de espacio de nombres (`nsu=<uri>;s=…`), resuelto por el adaptador
-  (asyncua no lo resuelve en `get_node`). Errores de URI por señal, no de enlace. 3 tests nuevos
-  (516 → 519).
-
 ### Pendiente
+- **Prueba de laboratorio** (OpenPLC Runtime v4 en Docker, pasarela OPC UA, y S7-1500 real):
+  pendiente; falta incorporar `infra/` del laboratorio al repositorio. Documentada en doc 22.
 - Probar contra OpenPLC y un S7-1500 real; OPC UA con certificados y suscripciones.
 - Sensores de operador/conexión y sensores sin equipo desde la UI; importador de P&ID (derivaciones en T).
 - Empaquetado como .exe/Linux (PyInstaller + pywebview): aplazado hasta tener un MVP aceptable
   con BE y FE.
+
+## [0.9.0] - 2026-12-02
+
+### Añadido
+- OPC UA: NodeId por URI de espacio de nombres (`nsu=<uri>;s=…`), resuelto por el adaptador
+  (asyncua no lo resuelve en `get_node`). Errores de URI por señal, no de enlace.
+- Sondeo de solo lectura `python -m app.plc.probe` (S7 y OPC UA) para validar el enlace con un PLC
+  antes de conectar el gemelo; nunca escribe.
+- 16 tests nuevos (516 → 532).
 
 ## [0.8.0] - 2026-12-02
 

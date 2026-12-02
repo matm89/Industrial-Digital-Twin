@@ -100,6 +100,28 @@ Habituales para S7comm con un S7-1200/1500; no se han podido verificar con hardw
   que el servidor no tiene, o un `nsu=` mal formado, falla solo esa señal (no corta el enlace).
   Los `ns=<n>` siguen funcionando.
 
+## Sondeo de solo lectura (`app.plc.probe`)
+
+Antes de conectar el gemelo a un PLC real conviene comprobar el enlace con una herramienta que
+**no escribe nunca** (adaptadores con escritura vetada; no llama a `write`):
+
+```
+cd backend
+python -m app.plc.probe s7 --host <ip> --rack <r> --slot <s> --read M:0:INT --read DB1:4:REAL --read M:10.3:BOOL
+python -m app.plc.probe opcua --url opc.tcp://<ip>:<puerto> --node "nsu=<uri>;s=<nombre>" [--username U --password-env VARIABLE]
+```
+
+- `--read ÁREA:OFFSET[.BIT]:TIPO` con área `M` o `DB<n>`; tipos de `PLC_TYPES`; BOOL exige bit.
+- Host, rack, slot, DB y offsets los pone el usuario: la herramienta no trae valores por defecto
+  de ninguna instalación (solo rack 0, slot 1 y puerto 102 como valores habituales del protocolo).
+- Salida: `OK` / `FALLO` por lectura. Código 0 = todo bien; 1 = fallo de conexión o de alguna
+  lectura; 2 = argumentos o librería opcional ausente.
+- La contraseña OPC UA solo se lee de la variable de entorno indicada, nunca de la línea de órdenes.
+
+Orden recomendado con un S7-1500: 1) PUT/GET habilitado y DB sin acceso optimizado (arriba);
+2) sondeo de una marca; 3) sondeo de los DB del mapping; 4) conectar desde la pantalla «Conexión
+PLC» con la escritura vetada; 5) solo con autorización explícita, habilitar la escritura.
+
 ## Qué se ha verificado y qué no
 
 Verificado automáticamente (suite completa, ruff y mypy limpios):
@@ -116,6 +138,8 @@ certificados (hoy: sin cifrado, usuario/contraseña opcionales), suscripciones O
 
 ## Pendiente
 
-- Probar contra OpenPLC y contra el S7-1500 real; ajustar tiempos con medidas.
+- **Prueba de laboratorio (pendiente):** probar contra el laboratorio Docker (OpenPLC Runtime v4,
+  pasarela OPC UA con namespace `urn:industrial-twin:process`) y contra el S7-1500 real; ajustar
+  tiempos con medidas. Requiere el `infra/` del laboratorio, que aún no está en este repositorio.
 - OPC UA con política de seguridad (certificados) y suscripciones en lugar de sondeo.
 - Aplicar un cambio de mapping sin reconectar (hoy: reconectar).
