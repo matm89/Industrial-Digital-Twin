@@ -60,7 +60,7 @@ def test_reads_bool_command_with_polarity() -> None:
 
 
 def test_reads_scaled_analog_command_and_flags_saturation() -> None:
-    modulating = Plant.model_validate(
+    proportional = Plant.model_validate(
         {
             "components": [water_tank("t1"), valve("v2", "water")],  # modulante: position_sp
             "connections": [{"id": "k1", "source": "t1.outlet", "target": "v2.inlet"}],
@@ -74,7 +74,7 @@ def test_reads_scaled_analog_command_and_flags_saturation() -> None:
     )
     mem = InMemoryPlc()
     mapping = MappingSet(mappings=[SignalMapping.model_validate(item)])
-    bridge = MappingBridge(mapping, plant_signals(modulating), mem)
+    bridge = MappingBridge(mapping, plant_signals(proportional), mem)
     mem.write("M", None, 0, encode("INT", 13824))
     result = bridge.read_commands()
     assert result.values["v2.position_sp"] == pytest.approx(0.5)

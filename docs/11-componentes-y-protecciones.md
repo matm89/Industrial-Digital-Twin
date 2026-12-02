@@ -11,7 +11,7 @@ principio 4). Si se decide lo contrario, hay que revisar CLAUDE.md antes de impl
 |---|---|---|
 | `water_tank` | agua | área, altura (rebose), nivel inicial, LSLL<LSL<LSH<LSHH |
 | `gas_tank` | aire o H2 | volumen, T (isoterma), p inicial, PSL<PSH<=p trabajo<=tarado alivio<rotura |
-| `valve` | agua/aire/H2 | on_off o proporcional (`proportional`; el valor antiguo `modulating` se acepta al cargar), Kv máx., tiempo de carrera, posición de fallo, topes |
+| `valve` | agua/aire/H2 | on_off o proporcional (`proportional`), Kv máx., tiempo de carrera, posición de fallo, topes |
 
 Puertos: `inlet`, `outlet`. Una conexión va de `outlet` a `inlet`, un puerto admite una sola
 conexión y ambos extremos deben manejar el mismo fluido (H2 y aire nunca se mezclan).

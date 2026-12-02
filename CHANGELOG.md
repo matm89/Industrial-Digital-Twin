@@ -17,6 +17,13 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 - Empaquetado como .exe/Linux (PyInstaller + pywebview): aplazado hasta tener un MVP aceptable
   con BE y FE.
 
+## [0.11.2] - 2026-12-02
+
+### Eliminado
+- Alias de compatibilidad `modulating` → `proportional`: la app no está desplegada y no hay plantas
+  guardadas, así que no se arrastra código legacy. `actuation` solo admite `on_off` y `proportional`.
+- Tests: 556 → 555.
+
 ## [0.11.1] - 2026-12-02
 
 ### Cambiado
@@ -28,9 +35,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 ## [0.11.0] - 2026-12-02
 
 ### Cambiado
-- `actuation` de las válvulas: `modulating` → **`proportional`**. Las plantas guardadas con el
-  valor antiguo se cargan y se normalizan (alias de compatibilidad); el esquema solo publica
-  `on_off` y `proportional`.
+- `actuation` de las válvulas: `modulating` → **`proportional`** (el alias de compatibilidad se
+  retiró en 0.11.2).
 - **Unidades en el FE**: todos los parámetros numéricos con magnitud (equipos y sensores, forzados y
   comandos de simulación) tienen selector de unidad; el FE convierte a SI antes de hablar con el BE
   (doc 21). Nuevos `units.ts` y `UnitInput.tsx`.

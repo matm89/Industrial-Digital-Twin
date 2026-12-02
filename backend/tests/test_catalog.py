@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from app.domain.catalog import COMPONENT_CLASSES, component_types, union_kinds
-from app.domain.components import GasTank, Valve
+from app.domain.components import GasTank
 from app.domain.templates import BUILTIN_TEMPLATES, ComponentTemplate, instantiate
 from tests.conftest import gas_tank, sensor, valve, water_tank
 
@@ -54,15 +54,6 @@ def test_valve_signals_depend_on_actuation() -> None:
     mod = signals_of(valve("v2", "water", actuation="proportional"))
     assert mod["v2.position_sp"] == ("command", "real")
     assert mod["v2.zso"] == ("feedback", "bool") and mod["v2.zsc"] == ("feedback", "bool")
-
-
-def test_legacy_modulating_actuation_is_normalised() -> None:
-    legacy = valve("v3", "water", actuation="proportional")
-    legacy["actuation"] = "modulating"
-    assert Valve.model_validate(legacy).actuation == "proportional"
-    legacy["actuation"] = "nonsense"
-    with pytest.raises(ValidationError):
-        Valve.model_validate(legacy)
 
 
 # --- plantillas -----------------------------------------------------------------------------

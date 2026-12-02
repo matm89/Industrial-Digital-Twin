@@ -25,7 +25,7 @@ digital configura y diagnostica el simulador; no sustituye al SCADA.
 - `frontend/` — interfaz React + TypeScript (Equipos, Mapping PLC, Conexión PLC y Simulación; ver `frontend/README.md`).
 - `docs/` — diseño (01–10) y notas de implementación (11–22).
 - `prompts/` — prompts de arranque para Claude Code.
-- `CHANGELOG.md` — registro de cambios por versión (hoy v0.11.1).
+- `CHANGELOG.md` — registro de cambios por versión (hoy v0.11.2).
 
 ## Inicio de desarrollo
 
@@ -37,10 +37,10 @@ digital configura y diagnostica el simulador; no sustituye al SCADA.
 
 ## Estado
 
-Versión 0.11.1. Backend con componentes (depósitos de agua y gas, válvulas on/off o proporcionales, motores, compresores),
+Versión 0.11.2. Backend con componentes (depósitos de agua y gas, válvulas on/off o proporcionales, motores, compresores),
 sensores analógicos y digitales con fallos y forzados, catálogo y plantillas, motor de simulación en
 tiempo real, mapping de señales y adaptadores reales S7comm y OPC UA. Frontend con cuatro
-pantallas y selector de unidad en cada parámetro (el FE convierte a SI para el BE). 556 tests. Los ids de equipos y sensores admiten tags de planta como `03-XV-101`.
+pantallas y selector de unidad en cada parámetro (el FE convierte a SI para el BE). 555 tests. Los ids de equipos y sensores admiten tags de planta como `03-XV-101`.
 
 Verificado con servidores de software (python-snap7 y asyncua). **Pendiente:** la prueba de
 laboratorio (OpenPLC v4 y S7-1500 real), OPC UA con certificados y suscripciones, y el empaquetado
