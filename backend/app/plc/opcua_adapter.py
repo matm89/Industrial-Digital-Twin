@@ -83,6 +83,7 @@ class OpcUaNodes(ReconnectingAdapter):
         self._client: Any = None
         self._up = False
         self._types: dict[str, Any] = {}
+        self._ns: dict[str, int] = {}
 
     # ------------------------------------------------------------------ conexión
     def _open(self) -> None:
@@ -104,6 +105,7 @@ class OpcUaNodes(ReconnectingAdapter):
     def _close(self) -> None:
         client, self._client, self._up = self._client, None, False
         self._types.clear()
+        self._ns.clear()
         if client is not None:
             client.disconnect()
 
@@ -114,8 +116,9 @@ class OpcUaNodes(ReconnectingAdapter):
     def read(self, node_id: str) -> bool | int | float:
         with self._lock:
             self._ensure()
+            resolved = self._resolve(node_id)  # error de la señal, no del enlace
             try:
-                dv = self._client.get_node(node_id).read_data_value()
+                dv = self._client.get_node(resolved).read_data_value()
             except Exception as exc:  # noqa: BLE001
                 raise self._translate(exc, node_id) from exc
             status = dv.StatusCode
@@ -132,7 +135,7 @@ class OpcUaNodes(ReconnectingAdapter):
             self._ensure()
             ua, _ = _import_asyncua()
             try:
-                node = self._client.get_node(node_id)
+                node = self._client.get_node(self._resolve(node_id))
                 vtype = self._node_type(node, node_id, plc_type, ua)
                 data = ua.DataValue(ua.Variant(self._cast(vtype, value, ua), vtype))
                 node.write_value(data)
@@ -140,6 +143,29 @@ class OpcUaNodes(ReconnectingAdapter):
                 raise
             except Exception as exc:  # noqa: BLE001
                 raise self._translate(exc, node_id) from exc
+
+    def _resolve(self, node_id: str) -> str:
+        """``nsu=<uri>;<resto>`` → ``ns=<índice>;<resto>``.
+
+        El índice de un espacio de nombres lo asigna el servidor y puede cambiar entre arranques;
+        la URI es estable. asyncua no resuelve ``nsu=`` en ``get_node``, así que se traduce aquí
+        (el índice se recuerda por conexión). URI desconocida: error de ese nodo, no del enlace.
+        """
+        if not node_id.startswith("nsu="):
+            return node_id
+        uri, sep, rest = node_id[4:].partition(";")
+        if not uri or not sep or not rest:
+            raise PlcMemoryError(f"nodo {node_id}: formato nsu= inválido (nsu=<uri>;<id>)")
+        if uri not in self._ns:
+            try:
+                self._ns[uri] = int(self._client.get_namespace_index(uri))
+            except ValueError as exc:
+                raise PlcMemoryError(
+                    f"nodo {node_id}: el servidor no tiene el espacio de nombres {uri!r}"
+                ) from exc
+            except Exception as exc:  # noqa: BLE001
+                raise self._translate(exc, node_id) from exc
+        return f"ns={self._ns[uri]};{rest}"
 
     def _node_type(self, node: Any, node_id: str, plc_type: str, ua: Any) -> Any:
         if node_id not in self._types:

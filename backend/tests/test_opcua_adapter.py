@@ -111,6 +111,44 @@ def test_writes_are_refused_by_default(server: LocalServer) -> None:
         plc.close()
 
 
+def test_nsu_nodeids_resolve_by_namespace_uri(server: LocalServer) -> None:
+    uri = "urn:industrial-twin:test"
+    plc = adapter(server)
+    plc.allow_writes = True
+    try:
+        assert plc.read(f"nsu={uri};s=Valve.Position") == 0
+        plc.write(f"nsu={uri};s=Valve.Position", "INT", 42)
+        assert server.value("Valve.Position") == 42
+        # equivale al NodeId con índice
+        assert plc.read(server.nid("Valve.Position")) == 42
+    finally:
+        plc.close()
+
+
+def test_nsu_errors_are_per_node_not_comm(server: LocalServer) -> None:
+    plc = adapter(server)
+    try:
+        for bad in ("nsu=urn:no:existe;s=Pump.Start", "nsu=;s=x", "nsu=urn:x", "nsu=urn:x;"):
+            with pytest.raises(PlcMemoryError) as err:
+                plc.read(bad)
+            assert not isinstance(err.value, PlcCommError)
+        # el enlace sigue sano
+        assert plc.read("nsu=urn:industrial-twin:test;s=Tank.Level") == pytest.approx(1.5)
+    finally:
+        plc.close()
+
+
+def test_nsu_index_is_not_reused_after_reconnect(server: LocalServer) -> None:
+    plc = adapter(server)
+    try:
+        plc.read("nsu=urn:industrial-twin:test;s=Tank.Level")
+        assert plc._ns
+        plc.close()
+        assert not plc._ns
+    finally:
+        plc.close()
+
+
 def test_writes_use_the_actual_node_type(server: LocalServer) -> None:
     plc = adapter(server)
     plc.allow_writes = True

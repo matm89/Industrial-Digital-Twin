@@ -93,6 +93,12 @@ Habituales para S7comm con un S7-1200/1500; no se han podido verificar con hardw
 - Los DB a los que se accede, sin «acceso optimizado al bloque».
 - Marcas (`M`) y DB direccionados por byte como en el mapping.
 - OPC UA: servidor habilitado en la CPU y NodeId de cada variable en el mapping (`ns=…;s=…`).
+- OPC UA, NodeId por URI de espacio de nombres: el índice `ns=<n>` lo asigna el servidor y puede
+  cambiar entre arranques o entre servidores; la URI es estable. El mapping admite
+  `nsu=<uri>;s=<nombre>` (p. ej. `nsu=urn:industrial-twin:process;s=Tank01.Level`): el adaptador
+  consulta el índice al conectar, lo recuerda por conexión y lo descarta al desconectar. Una URI
+  que el servidor no tiene, o un `nsu=` mal formado, falla solo esa señal (no corta el enlace).
+  Los `ns=<n>` siguen funcionando.
 
 ## Qué se ha verificado y qué no
 
