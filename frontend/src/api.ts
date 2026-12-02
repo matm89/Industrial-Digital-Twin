@@ -1,0 +1,76 @@
+import type {
+  ComponentType,
+  MappingView,
+  Plant,
+  Signal,
+  SimEvent,
+  SimSignals,
+  SimState,
+  Template,
+  ValidationReport,
+  Component,
+} from "./types";
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+    message: string,
+    public details?: unknown,
+  ) {
+    super(message);
+  }
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const response = await fetch(`/api/v1${path}`, {
+    method,
+    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (response.status === 204) return undefined as T;
+  const data: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    const err = (data as { error?: { code: string; message: string; details?: unknown } } | null)
+      ?.error;
+    if (err) throw new ApiError(response.status, err.code, err.message, err.details);
+    throw new ApiError(response.status, "http_error", `Error ${response.status}`);
+  }
+  return data as T;
+}
+
+export const api = {
+  plant: () => request<Plant>("GET", "/plant"),
+  validation: () => request<ValidationReport>("GET", "/plant/validation"),
+  signals: () => request<Signal[]>("GET", "/plant/signals"),
+  componentTypes: () => request<ComponentType[]>("GET", "/catalog/component-types"),
+  templates: () => request<Template[]>("GET", "/catalog/templates"),
+  addFromTemplate: (templateId: string, id: string, name?: string) =>
+    request<Component>("POST", "/plant/components/from-template", {
+      template_id: templateId,
+      id,
+      ...(name ? { name } : {}),
+    }),
+  deleteComponent: (id: string) => request<void>("DELETE", `/plant/components/${id}`),
+  mapping: () => request<MappingView>("GET", "/mapping"),
+  mappingValidation: () => request<ValidationReport>("GET", "/mapping/validate"),
+  sim: () => request<SimState>("GET", "/simulation"),
+  simAction: (action: "load" | "start" | "pause" | "resume" | "reset" | "step") =>
+    request<SimState>("POST", `/simulation/${action}`, action === "step" ? {} : undefined),
+  simConfig: (tick_s: number, speed: number) =>
+    request<SimState>("PUT", "/simulation/config", { tick_s, speed }),
+  simInputs: (inputs: Record<string, boolean | number>) =>
+    request<SimState>("PUT", "/simulation/inputs", { inputs }),
+  simSignals: () => request<SimSignals>("GET", "/simulation/signals"),
+  simEvents: () => request<SimEvent[]>("GET", "/simulation/events"),
+};
+
+export function describeError(error: unknown): string {
+  if (error instanceof ApiError) {
+    const details = Array.isArray(error.details)
+      ? ` (${(error.details as { message?: string }[]).map((d) => d.message ?? "").join("; ")})`
+      : "";
+    return `${error.message}${details}`;
+  }
+  return error instanceof Error ? error.message : String(error);
+}

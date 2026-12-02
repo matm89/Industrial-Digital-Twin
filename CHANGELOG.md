@@ -6,7 +6,17 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ### Pendiente
 - Adaptador S7comm real (python-snap7) a marcas/DB y adaptador OPC UA (OpenPLC como entorno de prueba).
-- Frontend ligero (React + Vite) empaquetable como .exe/Linux e importador de P&ID (derivaciones en T).
+- Empaquetado del FE como .exe/Linux (PyInstaller + pywebview), editor visual del mapping y de
+  componentes/sensores, e importador de P&ID (derivaciones en T).
+
+## [0.4.0] - 2026-12-02
+
+### Añadido
+- Frontend ligero (React 18 + TypeScript + Vite, sin librerías de UI; 52 KB gzip) con el estilo
+  MES de referencia: pantallas Equipos (maestro–detalle, alta desde plantilla, borrado), Mapping
+  PLC (lectura) y Simulación (control, órdenes manuales, señales, eventos).
+- FastAPI sirve `frontend/dist` en `/` sin tapar la API (`ITWIN_STATIC_DIR`).
+- Docs 21 y `frontend/README.md`.
 
 ## [0.3.0] - 2026-12-02
 

@@ -4,6 +4,8 @@ from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+DEFAULT_STATIC_DIR = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="ITWIN_", env_file=".env", extra="ignore")
@@ -12,6 +14,8 @@ class Settings(BaseSettings):
     port: int = 8000
     cors_origins: list[str] = ["http://localhost:5173"]
     data_dir: Path | None = None  # None = solo en memoria; con valor, persiste en JSON
+    # Frontend compilado (``npm run build``). Por defecto, ``frontend/dist`` del repositorio.
+    static_dir: Path | None = DEFAULT_STATIC_DIR
 
 
 def get_settings() -> Settings:

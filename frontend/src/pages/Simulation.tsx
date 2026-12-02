@@ -1,0 +1,227 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { api, describeError } from "../api";
+import { Empty, Message } from "../components";
+import type { Signal, SimEvent, SimSignals, SimState } from "../types";
+
+const STATUS: Record<SimState["status"], string> = {
+  unloaded: "Sin modelo",
+  idle: "Preparada",
+  running: "En marcha",
+  paused: "En pausa",
+  faulted: "Con fallo",
+};
+
+function fmt(v: number | boolean | null | undefined): string {
+  if (v === null || v === undefined) return "—";
+  if (typeof v === "boolean") return v ? "1" : "0";
+  return Math.abs(v) >= 1000 || (Math.abs(v) > 0 && Math.abs(v) < 0.01) ? v.toExponential(3) : v.toFixed(3);
+}
+
+export function SimulationPage() {
+  const [state, setState] = useState<SimState | null>(null);
+  const [data, setData] = useState<SimSignals | null>(null);
+  const [events, setEvents] = useState<SimEvent[]>([]);
+  const [commands, setCommands] = useState<Signal[]>([]);
+  const [sent, setSent] = useState<Record<string, boolean | number>>({});
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [tick, setTick] = useState("0.1");
+  const [speed, setSpeed] = useState("1");
+  const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState("");
+  const alive = useRef(true);
+
+  const poll = useCallback(async () => {
+    try {
+      const s = await api.sim();
+      if (!alive.current) return;
+      setState(s);
+      if (s.stats.steps > 0) {
+        const [d, e] = await Promise.all([api.simSignals(), api.simEvents()]);
+        if (alive.current) {
+          setData(d);
+          setEvents(e);
+        }
+      } else {
+        setData(null);
+      }
+    } catch (e) {
+      if (alive.current) setError(describeError(e));
+    }
+  }, []);
+
+  useEffect(() => {
+    alive.current = true;
+    api.signals().then((s) => setCommands(s.filter((x) => x.direction === "command"))).catch(() => undefined);
+    void poll();
+    const timer = setInterval(() => void poll(), 500);
+    return () => {
+      alive.current = false;
+      clearInterval(timer);
+    };
+  }, [poll]);
+
+  useEffect(() => {
+    if (state) {
+      setTick((t) => (document.activeElement?.id === "tick" ? t : String(state.config.tick_s)));
+      setSpeed((v) => (document.activeElement?.id === "speed" ? v : String(state.config.speed)));
+    }
+  }, [state]);
+
+  async function act(action: "load" | "start" | "pause" | "resume" | "reset" | "step") {
+    try {
+      setState(await api.simAction(action));
+      setError(null);
+      await poll();
+    } catch (e) {
+      setError(describeError(e));
+    }
+  }
+
+  async function send(id: string, value: boolean | number) {
+    try {
+      await api.simInputs({ [id]: value });
+      setSent((p) => ({ ...p, [id]: value }));
+      setError(null);
+    } catch (e) {
+      setError(describeError(e));
+    }
+  }
+
+  async function applyConfig() {
+    try {
+      setState(await api.simConfig(Number(tick), Number(speed)));
+      setError(null);
+    } catch (e) {
+      setError(describeError(e));
+    }
+  }
+
+  const status = state?.status ?? "unloaded";
+  const canStart = status === "idle";
+  const canResume = status === "paused";
+  const loaded = status !== "unloaded";
+  const q = filter.toLowerCase();
+
+  return (
+    <div className="page">
+      <section className="main">
+        <div className="detail-title">
+          Simulación
+          <span>
+            <span className={`chip ${status}`}>{STATUS[status]}</span>{" "}
+            <span className="mono">t = {fmt(state?.time_s)} s</span>
+          </span>
+        </div>
+        <div className="sim-bar">
+          <button className="btn" onClick={() => void act("load")} disabled={state?.looping}>Cargar planta</button>
+          <button className="btn primary" onClick={() => void act("start")} disabled={!canStart}>Iniciar</button>
+          <button className="btn" onClick={() => void act("pause")} disabled={status !== "running"}>Pausar</button>
+          <button className="btn" onClick={() => void act("resume")} disabled={!canResume}>Reanudar</button>
+          <button className="btn" onClick={() => void act("step")} disabled={!loaded || state?.looping}>Paso</button>
+          <button className="btn danger" onClick={() => void act("reset")} disabled={!loaded}>Reiniciar</button>
+          <span className="sep" />
+          <span>Periodo (s)</span>
+          <input id="tick" className="num-in" value={tick} onChange={(e) => setTick(e.target.value)} />
+          <span>Velocidad ×</span>
+          <input id="speed" className="num-in" value={speed} onChange={(e) => setSpeed(e.target.value)} />
+          <button className="btn" onClick={() => void applyConfig()}>Aplicar</button>
+          <span className="sep" />
+          <span className="info">
+            pasos {state?.stats.steps ?? 0} · atrasos {state?.stats.overruns ?? 0} · factor tiempo real{" "}
+            {state?.stats.realtime_factor ? `${state.stats.realtime_factor.toFixed(0)}×` : "—"}
+          </span>
+        </div>
+        {error && <Message kind="err">{error}</Message>}
+        {state?.stats.last_error && <Message kind="warnmsg">Último error del motor: {state.stats.last_error}</Message>}
+
+        <div className="cols">
+          <div className="card">
+            <h4>Órdenes (PLC → gemelo) · entrada manual</h4>
+            <div className="grid-wrap">
+              <table className="grid">
+                <thead><tr><th className="num" /><th>Señal</th><th>Tipo</th><th>Valor</th></tr></thead>
+                <tbody>
+                  {commands.map((s, i) => (
+                    <tr key={s.id}>
+                      <td className="num">{i + 1}</td>
+                      <td className="mono">{s.id}</td>
+                      <td className="c">{s.data_type === "bool" ? "BOOL" : "REAL"}{s.unit ? ` (${s.unit})` : ""}</td>
+                      <td className="c">
+                        {s.data_type === "bool" ? (
+                          <button
+                            className={`toggle${sent[s.id] === true ? " on" : ""}`}
+                            disabled={!loaded}
+                            onClick={() => void send(s.id, sent[s.id] !== true)}
+                          >
+                            {sent[s.id] === true ? "1 · activa" : "0"}
+                          </button>
+                        ) : (
+                          <>
+                            <input
+                              className="num-in"
+                              value={drafts[s.id] ?? ""}
+                              placeholder={sent[s.id] === undefined ? "0" : String(sent[s.id])}
+                              onChange={(e) => setDrafts((p) => ({ ...p, [s.id]: e.target.value }))}
+                            />{" "}
+                            <button
+                              className="btn"
+                              disabled={!loaded || !Number.isFinite(Number(drafts[s.id])) || (drafts[s.id] ?? "") === ""}
+                              onClick={() => void send(s.id, Number(drafts[s.id]))}
+                            >
+                              Enviar
+                            </button>
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {commands.length === 0 && <Empty>La planta no tiene órdenes.</Empty>}
+            </div>
+            <h4>Eventos</h4>
+            <div className="grid-wrap" style={{ maxHeight: 160 }}>
+              <table className="grid">
+                <tbody>
+                  {events.slice().reverse().map((e, i) => (
+                    <tr key={i}><td className="mono">{e.code}</td><td>{e.message}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+              {events.length === 0 && <Empty>Sin eventos.</Empty>}
+            </div>
+          </div>
+
+          <div className="card">
+            <h4>
+              Señales hacia el PLC (gemelo → PLC){" "}
+              <input className="num-in" style={{ width: 120, marginLeft: 8 }} placeholder="filtrar…" value={filter} onChange={(e) => setFilter(e.target.value)} />
+            </h4>
+            <div className="grid-wrap" style={{ maxHeight: "none" }}>
+              <table className="grid">
+                <thead><tr><th className="num" /><th>Señal</th><th>Valor</th><th>Calidad</th></tr></thead>
+                <tbody>
+                  {data && Object.entries(data.signals)
+                    .filter(([id]) => id.toLowerCase().includes(q))
+                    .map(([id, v], i) => {
+                      const a = data.analog[id];
+                      const bad = a?.quality === "bad";
+                      return (
+                        <tr key={id}>
+                          <td className="num">{i + 1}</td>
+                          <td className="mono">{id}</td>
+                          <td className="c">{fmt(v)}</td>
+                          <td className={`c ${bad ? "bad" : ""}`}>{a ? (bad ? (a.diagnostic ?? "mala") : "buena") : ""}</td>
+                        </tr>
+                      );
+                    })}
+                </tbody>
+              </table>
+              {!data && <Empty>Carga la planta y pulsa «Paso» o «Iniciar» para ver señales.</Empty>}
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}

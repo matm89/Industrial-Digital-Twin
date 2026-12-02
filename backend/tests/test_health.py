@@ -1,5 +1,7 @@
 from datetime import datetime
+from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app import __version__
@@ -40,3 +42,27 @@ def test_openapi_documents_health() -> None:
 def test_cors_allows_dev_frontend() -> None:
     r = client.get("/api/v1/health", headers={"Origin": "http://localhost:5173"})
     assert r.headers["access-control-allow-origin"] == "http://localhost:5173"
+
+
+def test_serves_the_built_frontend_without_hiding_the_api(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "index.html").write_text("<html><body>twin ui</body></html>", encoding="utf-8")
+    monkeypatch.setenv("ITWIN_STATIC_DIR", str(tmp_path))
+    from app.main import create_app
+
+    with TestClient(create_app()) as c:
+        assert "twin ui" in c.get("/").text
+        assert c.get("/api/v1/health").json()["status"] == "ok"
+        missing = c.get("/api/v1/no_existe")
+        assert missing.status_code == 404 and "error" in missing.json()
+
+
+def test_no_frontend_mounted_when_directory_is_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ITWIN_STATIC_DIR", str(tmp_path / "nada"))
+    from app.main import create_app
+
+    with TestClient(create_app()) as c:
+        assert c.get("/").status_code == 404

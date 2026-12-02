@@ -1,0 +1,23 @@
+# Frontend — Industrial Twin
+
+React 18 + TypeScript + Vite, sin librerías de UI (CSS propio, estilo tipo MES). ~52 KB gzip.
+
+## Desarrollo
+```
+cd frontend
+npm install
+npm run dev        # http://localhost:5173, proxy /api → http://127.0.0.1:8000
+```
+Con el backend en marcha (`uvicorn app.main:app` desde `backend/`).
+
+## Producción
+```
+npm run build      # genera frontend/dist
+```
+FastAPI sirve `frontend/dist` en `/` (variable `ITWIN_STATIC_DIR` para otra ruta). Las rutas son
+relativas (`base: "./"`), de modo que el mismo build sirve para el empaquetado en .exe/Linux.
+
+## Pantallas
+- **Equipos**: maestro–detalle (filtros, lista, cabecera, pestañas Señales/Parámetros/Sensores/Conexiones, alta desde plantilla, borrado).
+- **Mapping PLC**: revisión, huella, señales mapeadas y sin mapear (lectura).
+- **Simulación**: cargar, iniciar, pausar, reanudar, paso, reiniciar, cadencia/velocidad, órdenes manuales, señales hacia el PLC y eventos (sondeo cada 0,5 s).

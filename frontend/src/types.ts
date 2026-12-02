@@ -1,0 +1,136 @@
+export type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
+
+export interface Component {
+  kind: string;
+  id: string;
+  name: string;
+  [param: string]: Json | undefined;
+}
+
+export interface ComponentType {
+  kind: string;
+  label: string;
+  summary: string;
+  ports: string[];
+  multi_port: boolean;
+}
+
+export interface Connection {
+  id: string;
+  source: string;
+  target: string;
+}
+
+export interface Sensor {
+  id: string;
+  name: string;
+  tag?: string | null;
+  kind: string;
+  target?: string | null;
+  range_min: number;
+  range_max: number;
+  mode: string;
+  line_fault: string;
+}
+
+export interface DigitalSensor {
+  id: string;
+  name: string;
+  kind: string;
+  target?: string | null;
+  setpoint?: number | null;
+  mode: string;
+  line_fault: string;
+}
+
+export interface Plant {
+  name: string;
+  components: Component[];
+  connections: Connection[];
+  sensors: Sensor[];
+  digital_sensors: DigitalSensor[];
+}
+
+export interface Issue {
+  severity: "error" | "warning";
+  code: string;
+  message: string;
+  path: string;
+}
+
+export interface ValidationReport {
+  valid: boolean;
+  issues: Issue[];
+}
+
+export interface Signal {
+  id: string;
+  source: string;
+  owner_id: string;
+  direction: "command" | "feedback";
+  data_type: "bool" | "real";
+  unit?: string | null;
+  description: string;
+}
+
+export interface Template {
+  id: string;
+  kind: string;
+  name: string;
+  description: string;
+  builtin: boolean;
+}
+
+export interface SignalMapping {
+  signal_id: string;
+  transport: "s7" | "opcua";
+  direction: "plc_to_twin" | "twin_to_plc";
+  plc_type: string;
+  enabled: boolean;
+  access: string;
+  area?: string | null;
+  db_number?: number | null;
+  byte_offset?: number | null;
+  bit_offset?: number | null;
+  node_id?: string | null;
+}
+
+export interface MappingView {
+  revision: number;
+  digest: string;
+  mapping: { name: string; mappings: SignalMapping[] };
+}
+
+export interface SimState {
+  status: "unloaded" | "idle" | "running" | "paused" | "faulted";
+  time_s: number;
+  looping: boolean;
+  config: { tick_s: number; speed: number };
+  stats: {
+    steps: number;
+    overruns: number;
+    compute_time_s: number | null;
+    realtime_factor: number | null;
+    last_error: string | null;
+  };
+}
+
+export interface Reading {
+  value: number | boolean | null;
+  quality?: string;
+  diagnostic?: string | null;
+}
+
+export interface SimSignals {
+  time_s: number;
+  signals: Record<string, number | boolean | null>;
+  analog: Record<string, Reading>;
+  digital: Record<string, Reading>;
+  process: Record<string, Record<string, number>>;
+}
+
+export interface SimEvent {
+  code: string;
+  component_id: string;
+  message: string;
+}
