@@ -5,6 +5,28 @@ export const OPTION_LABELS: Record<string, Record<string, string>> = {
   fluid: { water: "agua", air: "aire", h2: "H2" },
   gas: { air: "aire", h2: "H2" },
   fail_position: { open: "abierta", closed: "cerrada", last: "última posición" },
+  // Tipo de sensor (nombre en lugar de la sigla ISA, que va en el tooltip de la tabla)
+  kind: {
+    LT: "Nivel",
+    PT: "Presión",
+    TT: "Temperatura",
+    FT: "Caudal volumétrico (líquidos)",
+    MFT: "Caudal másico (gases)",
+    ZT: "Posición de válvula",
+    ST: "Velocidad",
+    UT: "Nivel por ultrasonidos",
+    AI: "Entrada analógica genérica",
+    PDT: "Presión diferencial",
+    PSH: "Presostato de alta",
+    PSL: "Presostato de baja",
+    LSH: "Interruptor de nivel alto",
+    LSL: "Interruptor de nivel bajo",
+    TSH: "Termostato de alta",
+    TSL: "Termostato de baja",
+    PB: "Pulsador",
+    SS: "Selector",
+    ES: "Seta de emergencia",
+  },
   stop_mode: { ramp: "rampa", immediate: "inmediata" },
 };
 

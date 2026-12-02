@@ -17,6 +17,13 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 - Empaquetado como .exe/Linux (PyInstaller + pywebview): aplazado hasta tener un MVP aceptable
   con BE y FE.
 
+## [0.11.4] - 2026-12-02
+
+### Cambiado
+- Frontend: el desplegable `kind` de los sensores y la tabla de sensores muestran nombres en lugar
+  de siglas ("Presión", "Presostato de alta", "Caudal másico (gases)"…); la sigla ISA queda en el
+  tooltip de la tabla. El valor enviado al BE no cambia.
+
 ## [0.11.3] - 2026-12-02
 
 ### Cambiado

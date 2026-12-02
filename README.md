@@ -159,7 +159,7 @@ Industrial-Digital-Twin/
 │   └── src/
 ├── docs/                 # Diseño (01–10) y notas de implementación (11–22)
 ├── prompts/              # Prompts de arranque para Claude Code
-├── CHANGELOG.md          # Registro de cambios (hoy v0.11.3)
+├── CHANGELOG.md          # Registro de cambios (hoy v0.11.4)
 └── README.md
 ```
 

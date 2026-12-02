@@ -384,7 +384,7 @@ function Detail(props: {
                       <td className="num">{i + 1}</td>
                       <td className="mono">{s.id}</td>
                       <td>{s.name}</td>
-                      <td className="c">{s.kind}</td>
+                      <td className="c" title={s.kind}>{optionLabel("kind", s.kind)}</td>
                       <td className="c">
                         {s.digital ? (s.setpoint === null ? "—" : `umbral ${s.setpoint}`) : `${s.range_min} … ${s.range_max}`}
                       </td>
