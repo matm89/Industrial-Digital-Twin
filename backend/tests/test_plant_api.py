@@ -91,6 +91,13 @@ def test_validate_body_does_not_store(client: TestClient) -> None:
     assert client.get(P).json()["components"] == []
 
 
+def test_process_variables(client: TestClient) -> None:
+    data = client.get(f"{P}/process-variables").json()
+    assert data["compressor"] == ["discharge_pressure", "speed_fraction", "suction_pressure"]
+    assert data["water_tank"] == ["level", "pressure"]
+    assert set(data) == {"water_tank", "gas_tank", "valve", "motor", "compressor", "connection"}
+
+
 def test_sensor_crud_and_kinds(client: TestClient) -> None:
     from tests.conftest import sensor
 

@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, describeError } from "../api";
+import { ParamsEditor } from "../ParamsEditor";
+import { SensorDialog } from "../SensorDialog";
+import type { Schemas } from "../schema";
 import { Empty, Filter, HeadField, Message, Modal, SearchIcon, StateIcon, Tabs } from "../components";
 import type {
   Component,
@@ -17,7 +20,7 @@ type State = "ok" | "warn" | "bad";
 
 function fluidOf(c: Component): string {
   if (c.kind === "water_tank") return FLUIDS.water;
-  const raw = (c.gas ?? c.fluid_type) as string | undefined;
+  const raw = (c.gas ?? c.fluid ?? c.fluid_type) as string | undefined;
   return raw ? (FLUIDS[raw] ?? raw) : "—";
 }
 
@@ -232,6 +235,16 @@ function Detail(props: {
   const [filter, setFilter] = useState("");
   const [linking, setLinking] = useState(false);
   const [linkError, setLinkError] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [schemas, setSchemas] = useState<Schemas | null>(null);
+  const [schemaError, setSchemaError] = useState<string | null>(null);
+  const [sensorDialog, setSensorDialog] = useState<
+    { digital: boolean; sensor: Record<string, Json | undefined> } | "new" | null
+  >(null);
+  useEffect(() => setEditing(false), [c.id]);
+  useEffect(() => {
+    api.schemas().then(setSchemas).catch((e) => setSchemaError(describeError(e)));
+  }, []);
   const state = stateOf(c.id, issues);
   const ports = props.types.find((t) => t.kind === c.kind)?.ports ?? [];
   const mine = signals.filter((s) => s.owner_id === c.id || s.id.startsWith(`${c.id}.`));
@@ -308,39 +321,83 @@ function Detail(props: {
           </>
         )}
         {props.tab === "params" && (
-          <div className="grid-wrap">
-            <table className="grid">
-              <thead><tr><th className="num" /><th>Parámetro</th><th>Valor</th></tr></thead>
-              <tbody>
-                {params.map(([k, v], i) => (
-                  <tr key={k}><td className="num">{i + 1}</td><td className="mono">{k}</td><td>{show(v)}</td></tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <>
+            {schemaError && <Message kind="err">{schemaError}</Message>}
+            {editing && schemas ? (
+              <ParamsEditor
+                component={c}
+                schemas={schemas}
+                onCancel={() => setEditing(false)}
+                onSaved={async () => {
+                  setEditing(false);
+                  await props.onChanged();
+                }}
+              />
+            ) : (
+              <>
+                <div className="tab-actions">
+                  <button className="btn" disabled={!schemas} onClick={() => setEditing(true)}>Editar parámetros</button>
+                </div>
+                <div className="grid-wrap">
+                  <table className="grid">
+                    <thead><tr><th className="num" /><th>Parámetro</th><th>Valor</th></tr></thead>
+                    <tbody>
+                      {params.map(([k, v], i) => (
+                        <tr key={k}><td className="num">{i + 1}</td><td className="mono">{k}</td><td>{show(v)}</td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+          </>
         )}
         {props.tab === "sensors" && (
-          <div className="grid-wrap">
-            <table className="grid">
-              <thead><tr><th className="num" /><th>ID</th><th>Nombre</th><th>Tipo</th><th>Escala / umbral</th><th>Modo</th><th>Fallo de línea</th></tr></thead>
-              <tbody>
-                {sensors.map((s, i) => (
-                  <tr key={s.id}>
-                    <td className="num">{i + 1}</td>
-                    <td className="mono">{s.id}</td>
-                    <td>{s.name}</td>
-                    <td className="c">{s.kind}</td>
-                    <td className="c">
-                      {s.digital ? (s.setpoint === null ? "—" : `umbral ${s.setpoint}`) : `${s.range_min} … ${s.range_max}`}
-                    </td>
-                    <td className="c">{s.mode}</td>
-                    <td className="c">{s.line_fault}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {sensors.length === 0 && <Empty>Sin sensores asociados.</Empty>}
-          </div>
+          <>
+            <div className="tab-actions">
+              <button className="btn" disabled={!schemas} onClick={() => setSensorDialog("new")}>+ Nuevo sensor</button>
+            </div>
+            <div className="grid-wrap">
+              <table className="grid">
+                <thead><tr><th className="num" /><th>ID</th><th>Nombre</th><th>Tipo</th><th>Escala / umbral</th><th>Modo</th><th>Fallo de línea</th></tr></thead>
+                <tbody>
+                  {sensors.map((s, i) => (
+                    <tr
+                      key={s.id}
+                      className="click"
+                      onClick={() => {
+                        const full = (s.digital ? plant.digital_sensors : plant.sensors).find((x) => x.id === s.id);
+                        if (full) setSensorDialog({ digital: s.digital, sensor: full as unknown as Record<string, Json | undefined> });
+                      }}
+                    >
+                      <td className="num">{i + 1}</td>
+                      <td className="mono">{s.id}</td>
+                      <td>{s.name}</td>
+                      <td className="c">{s.kind}</td>
+                      <td className="c">
+                        {s.digital ? (s.setpoint === null ? "—" : `umbral ${s.setpoint}`) : `${s.range_min} … ${s.range_max}`}
+                      </td>
+                      <td className="c">{s.mode}</td>
+                      <td className="c">{s.line_fault}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {sensors.length === 0 && <Empty>Sin sensores asociados.</Empty>}
+            </div>
+            {sensorDialog && schemas && (
+              <SensorDialog
+                component={c}
+                schemas={schemas}
+                existing={sensorDialog === "new" ? undefined : sensorDialog}
+                onClose={() => setSensorDialog(null)}
+                onDone={async () => {
+                  setSensorDialog(null);
+                  await props.onChanged();
+                }}
+              />
+            )}
+          </>
         )}
         {props.tab === "connections" && (
           <>

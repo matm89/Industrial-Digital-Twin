@@ -8,6 +8,7 @@ from app.domain.components import ID_PATTERN, Component
 from app.domain.digital import KIND_INFO as DIGITAL_KIND_INFO
 from app.domain.digital import DigitalSensor
 from app.domain.plant import (
+    PROCESS_VARIABLES,
     Connection,
     Plant,
     ValidationReport,
@@ -212,6 +213,11 @@ def sensor_kinds() -> dict[str, dict[str, object]]:
         }
         for k, v in KIND_INFO.items()
     }
+
+
+@router.get("/process-variables", summary="Variables de proceso que publica cada tipo de equipo")
+def process_variables() -> dict[str, list[str]]:
+    return {k: sorted(v) for k, v in PROCESS_VARIABLES.items()}
 
 
 @router.get("/sensors", response_model=list[Sensor])

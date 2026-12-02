@@ -42,8 +42,29 @@ build en Windows y Linux (PyInstaller no compila de uno a otro).
 - Verificado con Playwright (editar, solape rechazado, quitar, crear y borrar conexión; sin errores
   de consola).
 
+## Edición de componentes y sensores (0.6.0)
+
+Los formularios se generan a partir del OpenAPI del backend (`/openapi.json`): tipos, listas
+cerradas, valores por defecto y descripciones salen del modelo Pydantic, así que el FE no duplica
+reglas (`schema.ts`, `SchemaForm.tsx`). Campos anidados u opcionales complejos se editan como JSON.
+
+- **Parámetros**: pestaña Parámetros → «Editar parámetros» (nombre y todos los parámetros menos
+  `id` y `kind`). Guarda con `PUT /plant/components/{id}`; si el cambio rompe la integridad de la
+  planta (409) o el modelo (422), el error se muestra con el campo y no se guarda.
+- **Sensores**: pestaña Sensores → «+ Nuevo sensor» o clic en una fila. Clase analógica (transmisor)
+  o digital (interruptor). El diálogo ofrece solo los tipos compatibles con el equipo y su fluido y
+  muestra solo los campos que aplican: `port` en presiones de compresor, `source_variable`/`gain`/
+  `bias`/`unit_label` en `AI` (variables según `GET /plant/process-variables`), `mount_height_m` en
+  `UT`, `simulated_value` o `curve` según el modo, parámetros de fallo intermitente. Al elegir modo
+  curva se propone una curva sobre la escala (editable). Eliminar pide confirmación.
+- Backend: nuevo `GET /plant/process-variables` (+ test). Corrección: la cabecera mostraba «—» como
+  fluido de las válvulas (el campo es `fluid`).
+- Verificado con Playwright (parámetros válidos e inválidos, PT/AI/PSH, error de puerto, borrado).
+
+Límites actuales: los sensores de operador (PB, SS, ES) y los de conexión no se crean desde el
+equipo; los sensores sin equipo (`AI` simulado) tampoco aparecen en ninguna lista.
+
 ## Pendiente
 
-- Edición de parámetros de componentes y alta/edición de sensores desde la interfaz.
 - Forzados de sensores, curvas y fallos de línea desde la simulación.
 - Tema y rótulos finales; pruebas de interfaz (Playwright).

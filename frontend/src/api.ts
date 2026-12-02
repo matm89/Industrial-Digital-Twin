@@ -11,7 +11,10 @@ import type {
   Template,
   ValidationReport,
   Component,
+  Json,
+  SensorKindInfo,
 } from "./types";
+import { loadSchemas } from "./schema";
 
 export class ApiError extends Error {
   constructor(
@@ -53,6 +56,23 @@ export const api = {
       id,
       ...(name ? { name } : {}),
     }),
+  updateComponent: (c: Component) =>
+    request<Component>("PUT", `/plant/components/${encodeURIComponent(c.id)}`, c),
+  sensorKinds: () => request<Record<string, SensorKindInfo>>("GET", "/plant/sensor-kinds"),
+  digitalSensorKinds: () =>
+    request<Record<string, SensorKindInfo>>("GET", "/plant/digital-sensor-kinds"),
+  processVariables: () => request<Record<string, string[]>>("GET", "/plant/process-variables"),
+  createSensor: (digital: boolean, s: Record<string, Json>) =>
+    request<Record<string, Json>>("POST", `/plant/${digital ? "digital-sensors" : "sensors"}`, s),
+  updateSensor: (digital: boolean, s: Record<string, Json>) =>
+    request<Record<string, Json>>(
+      "PUT",
+      `/plant/${digital ? "digital-sensors" : "sensors"}/${encodeURIComponent(String(s.id))}`,
+      s,
+    ),
+  deleteSensor: (digital: boolean, id: string) =>
+    request<void>("DELETE", `/plant/${digital ? "digital-sensors" : "sensors"}/${encodeURIComponent(id)}`),
+  schemas: () => loadSchemas(),
   deleteComponent: (id: string) => request<void>("DELETE", `/plant/components/${id}`),
   addConnection: (c: Connection) => request<Connection>("POST", "/plant/connections", c),
   deleteConnection: (id: string) => request<void>("DELETE", `/plant/connections/${id}`),
@@ -76,7 +96,12 @@ export const api = {
 export function describeError(error: unknown): string {
   if (error instanceof ApiError) {
     const details = Array.isArray(error.details)
-      ? ` (${(error.details as { message?: string }[]).map((d) => d.message ?? "").join("; ")})`
+      ? ` (${(error.details as { message?: string; loc?: string[] }[])
+          .map((d) => {
+            const field = d.loc && d.loc.length > 1 ? `${d.loc.slice(1).join(".")}: ` : "";
+            return `${field}${d.message ?? ""}`;
+          })
+          .join("; ")})`
       : "";
     return `${error.message}${details}`;
   }

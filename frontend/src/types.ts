@@ -146,3 +146,14 @@ export interface SimEvent {
   component_id: string;
   message: string;
 }
+
+export interface SensorKindInfo {
+  description: string;
+  variable: string | null;
+  unit: string | null;
+  targets: string[];
+  fluids?: string[] | null;
+  trips_when?: "above" | "below" | null;
+  default_contact?: string;
+  operator?: boolean;
+}

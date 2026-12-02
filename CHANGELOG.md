@@ -6,9 +6,19 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ### Pendiente
 - Adaptador S7comm real (python-snap7) a marcas/DB y adaptador OPC UA (OpenPLC como entorno de prueba).
-- Edición de componentes/sensores desde la UI e importador de P&ID (derivaciones en T).
+- Sensores de operador/conexión y sensores sin equipo desde la UI; importador de P&ID (derivaciones en T).
 - Empaquetado como .exe/Linux (PyInstaller + pywebview): aplazado hasta tener un MVP aceptable
   con BE y FE.
+
+## [0.6.0] - 2026-12-02
+
+### Añadido
+- Edición de parámetros de componentes desde el FE y alta, edición y borrado de sensores
+  (analógicos y digitales), con formularios generados desde el OpenAPI del backend.
+- `GET /plant/process-variables` (variables que publica cada tipo de equipo).
+
+### Corregido
+- La cabecera de Equipos mostraba «—» como fluido de las válvulas.
 
 ## [0.5.0] - 2026-12-02
 
