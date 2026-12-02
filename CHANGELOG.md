@@ -4,6 +4,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
+### Documentación
+- README, `docs/03`, `05`, `07`, `08`, `09`, `10` y los README de backend y frontend puestos al día
+  con el estado v0.10.1: API real, estado por fase del roadmap y próximos pasos, ids tipo tag,
+  adaptadores PLC y pruebas.
+
 ### Pendiente
 - **Prueba de laboratorio** (OpenPLC Runtime v4 en Docker, pasarela OPC UA, y S7-1500 real):
   pendiente; falta incorporar `infra/` del laboratorio al repositorio. Documentada en doc 22.

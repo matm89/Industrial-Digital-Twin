@@ -1,5 +1,14 @@
 # 10 --- Estrategia de pruebas
 
+## Estado (v0.10.1)
+
+558 tests de backend (`pytest`), con `ruff`, `ruff format` y `mypy app` limpios (`mypy` sobre
+`tests` aún tiene 3 avisos de tipos por corregir). Los adaptadores se
+prueban contra servidores de software (el servidor S7 de python-snap7 y un servidor asyncua local),
+incluido un ensayo de punta a punta con ambos a la vez. Los tests de librerías opcionales usan
+`pytest.importorskip`. El frontend se verifica con `tsc` y con recorridos manuales en navegador
+(Playwright, no versionados). **Sin cubrir:** PLC real, OpenPLC y PLCSIM Advanced.
+
 ## Unitarias
 
 -   Modelos y validadores.

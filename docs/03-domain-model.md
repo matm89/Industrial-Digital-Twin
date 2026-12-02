@@ -17,6 +17,9 @@
 
 ## Componentes MVP
 
+Diseño inicial. Lo implementado (depósitos de agua y gas multipuerto, válvulas, motores,
+compresores, sensores analógicos y digitales) está descrito en los docs 11 a 14 y 18.
+
 ### Tank
 
 Parámetros: área transversal, altura máxima, nivel inicial, nivel
@@ -52,6 +55,9 @@ offset, ruido opcional y fallo simulado. Salida: valor medido y calidad.
 -   Cada señal tiene `id` estable, `name`, `data_type`, `unit`,
     `direction`, `quality` y valor.
 -   No usar nombres de tags Siemens como identificadores internos.
+-   Los `id` de equipos y sensores admiten tags de planta como `03-XV-101`: letras, números, `-` y
+    `_`, empiezan por letra o número y llegan a 64 caracteres. El punto está reservado como
+    separador (`id.puerto`, `id.señal`).
 -   Validar que no existan conexiones incompatibles o componentes
     huérfanos.
 -   Versionar el esquema de configuración.

@@ -1,5 +1,20 @@
 # 05 --- Conectividad PLC
 
+## Estado de implementación
+
+Implementado en v0.7.0–v0.9.0 y descrito en `docs/19-mapping-y-puente-plc.md` y
+`docs/22-conectividad-plc-real.md`. Diferencias con este diseño inicial:
+
+-   Los adaptadores son síncronos (`PlcMemory` para S7, `NodeAccess` para OPC UA), con reconexión
+    perezosa y espera tras fallo. Un hilo propio (`PlcLink`) sondea el PLC y el bucle del motor lee
+    la última instantánea, así que no hace falta `asyncio` en el camino crítico.
+-   Los NodeId admiten `ns=<n>;…` y `nsu=<uri>;…` (la URI es estable entre servidores).
+-   Estado de enlace y pérdida de comunicación con política `hold` o `safe_state`; las lecturas
+    caducadas cuentan como pérdida (`stale_after_s`).
+-   Escritura con cuatro permisos (mapping, sesión, puente, adaptador), vetada en cada conexión.
+-   Sondeo de solo lectura: `python -m app.plc.probe`.
+-   Pendiente: seguridad OPC UA con certificados y suscripciones; prueba contra OpenPLC y S7-1500.
+
 ## Objetivo
 
 Conectar el motor con un Siemens S7-1500 usando dos transportes: OPC UA

@@ -5,10 +5,16 @@
 Interfaz de configuración y diagnóstico sencilla. No se construirá un
 editor gráfico P&ID en el MVP.
 
+## Estado
+
+Implementado (`docs/21-frontend.md`): Equipos, Mapping PLC, Conexión PLC y Simulación con panel de
+forzados y fallos de sensores. Sin editor gráfico P&ID; el importador de P&ID está en el roadmap.
+
 ## Stack
 
-React + TypeScript. Seleccionar librería de formularios/validación solo
-cuando la estructura del proyecto esté creada y justificar la elección.
+React 18 + TypeScript + Vite, sin librerías de UI ni de formularios (CSS propio estilo MES).
+Los formularios se generan desde el esquema OpenAPI del backend, de modo que un campo nuevo del
+backend aparece sin tocar el frontend.
 
 ## Secciones
 

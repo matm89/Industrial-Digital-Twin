@@ -1,5 +1,31 @@
 # 09 --- Roadmap de implementación
 
+## Estado por fase (v0.10.1)
+
+| Fase | Estado | Notas |
+| --- | --- | --- |
+| 0 Base del repositorio | Hecha | Backend, frontend, docs, ruff, mypy, pytest |
+| 1 Núcleo de simulación offline | Hecha | Depósitos de agua y gas, válvulas, motores, compresores, sensores |
+| 2 API | Hecha | Rutas en `/plant`, `/catalog`, `/mapping`, `/simulation`, `/plc` (doc 07) |
+| 3 OPC UA | Hecha con servidor local | asyncua, NodeId `ns=` y `nsu=`; falta laboratorio, certificados y suscripciones |
+| 4 S7 directo | Hecha con servidor de software | python-snap7; falta PLCSIM Advanced o hardware |
+| 5 Frontend | Hecha en lo principal | Equipos, Mapping PLC, Conexión PLC, Simulación con forzados |
+| 6 Integración industrial | Pendiente | Depende de la prueba de laboratorio |
+
+## Próximos pasos (orden propuesto)
+
+1. **Ahora.** Incorporar `infra/` del laboratorio, probar con OpenPLC v4 por OPC UA y después por
+   S7comm a marcas (MB), y medir tiempos. *Puerta 1: enlace verificado con OpenPLC.*
+2. **Siguiente.** Sensores de operador y de conexión desde la interfaz, importador de P&ID
+   (derivaciones en T), streaming por WebSocket y prueba con S7-1500 real o PLCSIM Advanced.
+   *Puerta 2: MVP aceptable con backend y frontend.*
+3. **Después.** Empaquetado .exe/Linux, OPC UA con certificados y suscripciones, cambio de mapping
+   sin reconectar e integración con WinCC Unified.
+
+El detalle y las decisiones están en `CHANGELOG.md` y `docs/22-conectividad-plc-real.md`.
+
+## Plan original por fases
+
 ## Fase 0 --- Base del repositorio
 
 -   Crear estructura backend/frontend/docs.

@@ -6,17 +6,21 @@ Requisitos: Python >= 3.10.
 cd backend
 python -m venv .venv
 .venv\Scripts\activate
-pip install -e ".[dev]"
+pip install -e ".[dev]"            # [dev] incluye los extras [s7] y [opcua]
 uvicorn app.main:app --reload      # http://127.0.0.1:8000/docs
-ruff check . ; ruff format --check . ; mypy app tests ; pytest
+ruff check . ; ruff format --check . ; mypy app ; pytest
 ```
 
-## Endpoints (`/api/v1`)
-- `GET /health`
-- `GET|PUT /plant` · `GET /plant/validation` · `POST /plant/validate`
-- `GET|POST /plant/components` · `GET|PUT|DELETE /plant/components/{id}`
-- `GET /plant/sensor-kinds` · `GET|POST /plant/sensors` · `GET|PUT|DELETE /plant/sensors/{id}`
-- `GET|POST /plant/connections` · `DELETE /plant/connections/{id}`
+Extras opcionales: `[s7]` (python-snap7) y `[opcua]` (asyncua). Sin ellos el backend arranca y la
+conexión con el PLC informa del transporte no disponible.
 
-Errores: `{"error": {"code", "message", "details"}}`. La planta se guarda en memoria
-(persistencia JSON versionada: hito posterior).
+Sondeo de solo lectura de un PLC (nunca escribe): `python -m app.plc.probe --help`.
+
+## Endpoints (`/api/v1`)
+Lista completa en `docs/07-api-design.md` (o en `/docs` con el servidor en marcha): planta,
+componentes, conexiones, sensores analógicos y digitales, catálogo, mapping, simulación, forzados y
+fallos de sensores, y conexión PLC.
+
+Errores: `{"error": {"code", "message", "details"}}`. La configuración se guarda en JSON en
+`ITWIN_DATA_DIR` (`plant.json`, `mapping.json`, `plc.json`, sin secretos). Los ids de equipos y
+sensores admiten tags como `03-XV-101`.
