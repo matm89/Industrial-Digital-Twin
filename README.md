@@ -1,54 +1,189 @@
-# Industrial Twin
+<h1 align="center">🏭 Industrial Twin – Gemelo digital de planta con PLC Siemens</h1>
 
-Gemelo digital de un banco de proceso industrial para pruebas de
-automatización con Siemens S7-1500.
+<p align="center">
+  <em>Simula el proceso físico de un banco industrial y cierra el lazo con un PLC S7-1500 por S7comm u OPC UA.</em><br>
+  <a href="https://github.com/matm89/Industrial-Digital-Twin">Ver repositorio</a> •
+  <a href="#-instalación">Instalación</a> •
+  <a href="#-funcionalidades">Funcionalidades</a> •
+  <a href="#-todos-y-próximos-pasos">TODO</a>
+</p>
 
-## Objetivo
+---
 
-Simular el comportamiento físico de depósitos, bombas, válvulas, presión
-y caudal. El PLC ejecuta el control y el gemelo digital devuelve las
-variables de proceso simuladas.
+## 🌍 Visión general
 
-## Arquitectura resumida
+**Industrial Twin** es una aplicación web *full-stack* que simula el comportamiento físico de un banco de proceso (depósitos de agua y gas, válvulas, motores, compresores, presión y caudal) para **probar la automatización de un PLC Siemens S7-1500** sin tocar la planta real.
 
-`Frontend React` → `FastAPI` → `Simulation Engine Python`
+El **PLC ejecuta el control, los interlocks y la seguridad**; el gemelo digital solo simula el proceso y devuelve al PLC las variables medidas. `WinCC Unified` supervisa el PLC directamente: el frontend del gemelo configura y diagnostica el simulador, no sustituye al SCADA.
 
-`Simulation Engine` ↔ `Mapping y puente` ↔ `Enlace PLC (hilo propio)` ↔
-`Adaptadores S7comm / OPC UA` ↔ `S7-1500 / OpenPLC / PLCSIM Advanced`
+> ⚠️ El gemelo digital **no es un sistema de seguridad funcional**. Desarrollar y probar en entorno aislado o PLCSIM; no conectar ni escribir a un PLC de producción.
 
-`WinCC Unified` supervisa el PLC directamente. El frontend del gemelo
-digital configura y diagnostica el simulador; no sustituye al SCADA.
+---
 
-## Estructura
+## 🚀 Stack tecnológico
 
-- `backend/` — API FastAPI, dominio, motor de simulación, mapping y adaptadores PLC (ver `backend/README.md`).
-- `frontend/` — interfaz React + TypeScript (Equipos, Mapping PLC, Conexión PLC y Simulación; ver `frontend/README.md`).
-- `docs/` — diseño (01–10) y notas de implementación (11–22).
-- `prompts/` — prompts de arranque para Claude Code.
-- `CHANGELOG.md` — registro de cambios por versión (hoy v0.11.2).
+### ⚙️ Backend
 
-## Inicio de desarrollo
+| Tecnología                          | Uso                                                   |
+| ----------------------------------- | ----------------------------------------------------- |
+| 🐍 **Python 3.10+ / FastAPI**       | API REST (OpenAPI en `/docs`)                         |
+| 🧱 **Pydantic v2**                  | Validación del modelo de planta, mapping y API        |
+| 🔬 **Motor de simulación propio**   | Núcleo desacoplado de FastAPI y de los protocolos     |
+| 🔌 **python-snap7** (`[s7]`)        | Adaptador S7comm a marcas/DB                          |
+| 🛰️ **asyncua** (`[opcua]`)          | Adaptador OPC UA                                      |
+| 💾 **JSON**                         | Persistencia de planta, mapping y conexión (sin secretos) |
+| ✅ **pytest · ruff · mypy**         | Tests, formato y tipos                                |
 
-1.  Leer `CLAUDE.md`.
-2.  Leer `docs/01-architecture.md` y `docs/09-development-roadmap.md` (incluye el estado por fases).
-3.  Backend: `backend/README.md`. Frontend: `frontend/README.md`.
-4.  Conectar con un PLC: `docs/22-conectividad-plc-real.md` (empezar con el sondeo de solo lectura
-    `python -m app.plc.probe`).
+### 🧩 Frontend
 
-## Estado
+| Tecnología                     | Uso                                                      |
+| ------------------------------ | -------------------------------------------------------- |
+| ⚛️ **React 18 + TypeScript**   | Interfaz                                                 |
+| ⚡ **Vite**                    | Desarrollo y *build* (≈ 61 KB gzip)                      |
+| 🎨 **CSS propio**              | Estilo tipo MES, sin librerías de UI                     |
+| 📐 **Formularios por esquema** | Se generan desde el OpenAPI del backend                  |
+| 📏 **Selector de unidades**    | El FE convierte a SI antes de hablar con el BE           |
 
-Versión 0.11.2. Backend con componentes (depósitos de agua y gas, válvulas on/off o proporcionales, motores, compresores),
-sensores analógicos y digitales con fallos y forzados, catálogo y plantillas, motor de simulación en
-tiempo real, mapping de señales y adaptadores reales S7comm y OPC UA. Frontend con cuatro
-pantallas y selector de unidad en cada parámetro (el FE convierte a SI para el BE). 555 tests. Los ids de equipos y sensores admiten tags de planta como `03-XV-101`.
+---
 
-Verificado con servidores de software (python-snap7 y asyncua). **Pendiente:** la prueba de
-laboratorio (OpenPLC v4 y S7-1500 real), OPC UA con certificados y suscripciones, y el empaquetado
-.exe/Linux (aplazado hasta tener un MVP aceptable). Las decisiones físicas, tags y escalados
-concretos las pone el usuario en el mapping.
+## ⚗️ Cómo funciona
 
-## Seguridad
+1. Se **modela la planta** en el frontend: equipos desde plantilla, conexiones entre puertos y sensores.
+2. El **mapping** asocia cada señal interna con una marca/DB S7 o un nodo OPC UA (tags, direcciones y escalados los define el usuario).
+3. El **motor de simulación** avanza el estado físico con su propio reloj; un **enlace PLC** en hilo propio lee las órdenes del PLC y publica las medidas.
+4. La pantalla de **Simulación** permite arrancar, pausar, forzar valores y provocar fallos de sensor o de línea.
 
-Desarrollar y probar inicialmente en entorno aislado/PLCSIM. No conectar
-ni escribir a un PLC de producción. La escritura al PLC está vetada por defecto y exige cuatro
-permisos a la vez (mapping, sesión, puente y adaptador); ver `docs/22-conectividad-plc-real.md`.
+```
+Frontend React → FastAPI → Motor de simulación
+Motor de simulación ↔ Mapping y puente ↔ Enlace PLC (hilo propio) ↔ Adaptadores S7comm / OPC UA ↔ S7-1500 / OpenPLC / PLCSIM Advanced
+```
+
+**Seguridad por defecto:** el modo es solo lectura. Escribir al PLC exige cuatro permisos a la vez (mapping, sesión, puente y adaptador); ver [`docs/22-conectividad-plc-real.md`](docs/22-conectividad-plc-real.md).
+
+---
+
+## 🧩 Instalación
+
+### 1️⃣ Clonar el repositorio
+
+```bash
+git clone https://github.com/matm89/Industrial-Digital-Twin.git
+cd Industrial-Digital-Twin
+```
+
+### 2️⃣ Backend
+
+```powershell
+cd backend
+python -m venv .venv
+.venv\Scripts\activate
+pip install -e ".[dev]"            # [dev] incluye los extras [s7] y [opcua]
+uvicorn app.main:app --reload      # http://127.0.0.1:8000/docs
+```
+
+### 3️⃣ Frontend
+
+```bash
+cd frontend
+npm install
+npm run dev        # http://localhost:5173 (proxy /api → http://127.0.0.1:8000)
+npm run build      # genera frontend/dist; FastAPI lo sirve en /
+```
+
+### 4️⃣ Variables de entorno (opcional)
+
+```env
+ITWIN_HOST=127.0.0.1
+ITWIN_PORT=8000
+ITWIN_CORS_ORIGINS=["http://localhost:5173"]
+ITWIN_DATA_DIR=./data      # vacío = solo memoria
+```
+
+> Nunca incluyas credenciales reales; mantén `.env.example` al día.
+
+### 5️⃣ Tests y calidad
+
+```bash
+cd backend
+ruff check . ; ruff format --check . ; mypy app ; pytest     # 555 tests
+```
+
+### 6️⃣ Sondeo de un PLC (solo lectura)
+
+```bash
+python -m app.plc.probe --help     # s7 | opcua; nunca escribe
+```
+
+---
+
+## 🧭 Funcionalidades
+
+```
+✅ Depósitos de agua y de gas (aire/H2), válvulas on/off o proporcionales, motores y compresores
+✅ Plantillas sin fluido ni tamaño fijos (el fluido/gas y el volumen se eligen al añadir)
+✅ Ids tipo tag de planta (03-XV-101, hasta 64 caracteres)
+✅ Sensores analógicos y digitales con ruido, fallos, valores forzados y fallo de línea
+✅ Motor de simulación en tiempo real (iniciar, pausar, paso, cadencia/velocidad)
+✅ Mapping de señales configurable (S7 marcas/DB y OPC UA, incluido nsu=)
+✅ Adaptadores S7comm y OPC UA verificados con servidores de software
+✅ Selector de unidad en cada parámetro (Pa/bar/psi, K/°C/°F, kW, L…)
+✅ Persistencia en JSON y API documentada con OpenAPI
+❎ Prueba con PLC real / OpenPLC (pendiente)
+❎ OPC UA con certificados y suscripciones (pendiente)
+```
+
+### 🖥️ Pantallas
+
+| Pantalla          | Qué permite                                                                                  |
+| ----------------- | -------------------------------------------------------------------------------------------- |
+| **Equipos**       | Maestro–detalle: señales, parámetros, sensores, conexiones, alta desde plantilla y borrado   |
+| **Mapping PLC**   | Revisar señales mapeadas y sin mapear; editar el mapping de cada señal                       |
+| **Conexión PLC**  | Configurar S7comm/OPC UA, conectar/desconectar y habilitar escritura con confirmación        |
+| **Simulación**    | Controlar la simulación, órdenes manuales, señales al PLC, eventos, forzados y fallos        |
+
+---
+
+## 🧱 Estructura del proyecto
+
+```bash
+Industrial-Digital-Twin/
+├── backend/              # API FastAPI
+│   ├── app/
+│   │   ├── api/          # Endpoints REST
+│   │   ├── domain/       # Componentes, sensores, catálogo y plantillas
+│   │   ├── sim/          # Motor de simulación y runner
+│   │   ├── mapping/      # Mapping y puente PLC
+│   │   └── plc/          # Adaptadores S7comm / OPC UA y sondeo
+│   └── tests/
+├── frontend/             # React + TypeScript (Vite)
+│   └── src/
+├── docs/                 # Diseño (01–10) y notas de implementación (11–22)
+├── prompts/              # Prompts de arranque para Claude Code
+├── CHANGELOG.md          # Registro de cambios (hoy v0.11.2)
+└── README.md
+```
+
+📚 Para empezar a desarrollar: lee [`CLAUDE.md`](CLAUDE.md), [`docs/01-architecture.md`](docs/01-architecture.md) y [`docs/09-development-roadmap.md`](docs/09-development-roadmap.md).
+
+---
+
+## 🧰 TODOs y próximos pasos
+
+| Área               | Tarea                                                         | Estado         |
+| ------------------ | ------------------------------------------------------------- | -------------- |
+| 🧪 Laboratorio     | Prueba con OpenPLC v4 (OPC UA) y después S7comm a marcas      | 🔜 Planificado |
+| 🔌 PLC             | Prueba con un S7-1500 real (solo con autorización explícita)  | 🔜 Planificado |
+| 🔐 Seguridad       | OPC UA con certificados y suscripciones                       | 🔜 Planificado |
+| 🖥️ Frontend        | Sensores de operador/conexión y sensores sin equipo desde UI  | 🔜 Planificado |
+| 📡 Comunicación    | Telemetría por WebSocket (hoy sondeo cada 0,5 s)              | 🔜 Planificado |
+| 📐 Importador      | Importar P&ID (derivaciones en T)                             | 🔜 Planificado |
+| 📦 Empaquetado     | `.exe` / Linux (tras un MVP aceptable)                        | ⏳ Aplazado    |
+| 🧹 Calidad         | Corregir 3 avisos de `mypy` en tests; test automático de unidades del FE | 🔜 Planificado |
+
+---
+
+## 🔒 Seguridad
+
+- Escritura al PLC **vetada por defecto**; lista de señales escribibles explícita en el mapping.
+- Servicios solo en localhost; sin credenciales en el repositorio.
+- Las decisiones físicas, tags y escalados concretos los define el usuario en el mapping.
