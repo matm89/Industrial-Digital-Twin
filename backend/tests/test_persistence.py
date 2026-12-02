@@ -70,7 +70,7 @@ def test_api_changes_persist_and_templates_too(
     again = make_client(tmp_path, monkeypatch)  # "reinicio"
     assert [c["id"] for c in again.get("/api/v1/plant").json()["components"]] == ["t1"]
     ids = {t["id"] for t in again.get("/api/v1/catalog/templates").json()}
-    assert "mi_deposito" in ids and "valve_on_off_water" in ids
+    assert "mi_deposito" in ids and "valve_on_off" in ids
     assert again.delete("/api/v1/catalog/templates/mi_deposito").status_code == 204
     assert "mi_deposito" not in {
         t["id"] for t in make_client(tmp_path, monkeypatch).get("/api/v1/catalog/templates").json()
@@ -80,7 +80,7 @@ def test_api_changes_persist_and_templates_too(
 def test_builtin_templates_are_not_written(tmp_path: Path) -> None:
     store = TemplateStore(tmp_path)
     assert not (tmp_path / "templates.json").exists()
-    template = store.get("valve_on_off_water")
+    template = store.get("valve_on_off")
     assert template is not None
     store.add(template.model_copy(update={"id": "copia", "builtin": False}))
     saved = json.loads((tmp_path / "templates.json").read_text(encoding="utf-8"))

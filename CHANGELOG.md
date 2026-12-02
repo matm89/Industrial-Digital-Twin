@@ -17,6 +17,17 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 - Empaquetado como .exe/Linux (PyInstaller + pywebview): aplazado hasta tener un MVP aceptable
   con BE y FE.
 
+## [0.10.2] - 2026-12-02
+
+### Cambiado
+- Válvulas: solo dos plantillas, **Válvula on/off** y **Válvula proporcional** (valor de API
+  `actuation=modulating`). El **fluido** ya no va en la plantilla: es un parámetro que se elige al
+  añadir la válvula (obligatorio) y se puede editar después.
+- Formularios de parámetros: los booleanos (p. ej. `has_rearm`, rearme del compresor) son
+  desplegables con etiquetas legibles, igual que los enumerados; nuevo `frontend/src/labels.ts` separa
+  etiqueta visible y valor de API.
+- Tests: 558 → 556 (plantillas de válvula 4 → 2).
+
 ## [0.10.1] - 2026-12-02
 
 ### Cambiado

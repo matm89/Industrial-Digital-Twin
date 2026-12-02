@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, describeError } from "../api";
 import { ParamsEditor } from "../ParamsEditor";
 import { SensorDialog } from "../SensorDialog";
-import type { Schemas } from "../schema";
+import { fieldsOf, loadSchemas, schemaByKind, type Schemas } from "../schema";
+import { optionLabel } from "../labels";
 import { Empty, Filter, HeadField, Message, Modal, SearchIcon, StateIcon, Tabs } from "../components";
 import type {
   Component,
@@ -554,6 +555,8 @@ function AddDialog(props: { onClose: () => void; onDone: (id: string) => void | 
   const [templateId, setTemplateId] = useState("");
   const [id, setId] = useState("");
   const [name, setName] = useState("");
+  const [fluid, setFluid] = useState("");
+  const [fluids, setFluids] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -561,13 +564,20 @@ function AddDialog(props: { onClose: () => void; onDone: (id: string) => void | 
       setTemplates(t);
       if (t[0]) setTemplateId(t[0].id);
     }).catch((e) => setError(describeError(e)));
+    loadSchemas()
+      .then((sc) => {
+        const f = fieldsOf(schemaByKind(sc, "valve"), sc).find((x) => x.key === "fluid");
+        setFluids(f?.options ?? []);
+      })
+      .catch((e) => setError(describeError(e)));
   }, []);
 
   const chosen = templates.find((t) => t.id === templateId);
+  const needsFluid = chosen?.kind === "valve"; // el fluido de una válvula es un parámetro, no de la plantilla
 
   async function submit() {
     try {
-      await api.addFromTemplate(templateId, id.trim(), name.trim() || undefined);
+      await api.addFromTemplate(templateId, id.trim(), name.trim() || undefined, needsFluid ? { fluid } : undefined);
       await props.onDone(id.trim());
     } catch (e) {
       setError(describeError(e));
@@ -581,7 +591,7 @@ function AddDialog(props: { onClose: () => void; onDone: (id: string) => void | 
       footer={
         <>
           <button className="btn" onClick={props.onClose}>Cancelar</button>
-          <button className="btn primary" disabled={!templateId || !id.trim()} onClick={() => void submit()}>
+          <button className="btn primary" disabled={!templateId || !id.trim() || (needsFluid && !fluid)} onClick={() => void submit()}>
             Añadir
           </button>
         </>
@@ -596,6 +606,16 @@ function AddDialog(props: { onClose: () => void; onDone: (id: string) => void | 
         </select>
       </Filter>
       {chosen && <p className="hint">{chosen.description}</p>}
+      {needsFluid && (
+        <Filter label="Fluido">
+          <select value={fluid} onChange={(e) => setFluid(e.target.value)}>
+            <option value="">— elige el fluido —</option>
+            {fluids.map((o) => (
+              <option key={o} value={o}>{optionLabel("fluid", o)}</option>
+            ))}
+          </select>
+        </Filter>
+      )}
       <Filter label="ID">
         <input value={id} onChange={(e) => setId(e.target.value)} placeholder="p. ej. 03-XV-101" />
       </Filter>

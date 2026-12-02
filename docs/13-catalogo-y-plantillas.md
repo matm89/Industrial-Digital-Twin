@@ -14,8 +14,8 @@ Cada tipo declara sus señales (`signal_specs()`); la instancia las genera como 
 |---|---|
 | `water_tank` | `lsll`, `lsl`, `lsh`, `lshh` (feedback, bool) |
 | `gas_tank` | `psl`, `psh` (feedback, bool) |
-| `valve` on/off | `open_cmd` (command, bool), `zso`, `zsc` (feedback, bool) |
-| `valve` modulante | `position_sp` (command, real, 0..1), `zso`, `zsc` |
+| `valve` on/off (`actuation=on_off`) | `open_cmd` (command, bool), `zso`, `zsc` (feedback, bool) |
+| `valve` proporcional (`actuation=modulating`) | `position_sp` (command, real, 0..1), `zso`, `zsc` |
 | `motor` | `run_cmd` (command, bool), `speed_sp` (command, real, solo con variador), `run_fb`, `fault` (feedback, bool) |
 | `compressor` | `run_cmd`, `rearm_cmd` (solo con `has_rearm`), `reset_cmd` (command, bool), `run_fb`, `fault`, `alarm` (feedback, bool) |
 

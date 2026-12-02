@@ -54,11 +54,12 @@ export const api = {
   signals: () => request<Signal[]>("GET", "/plant/signals"),
   componentTypes: () => request<ComponentType[]>("GET", "/catalog/component-types"),
   templates: () => request<Template[]>("GET", "/catalog/templates"),
-  addFromTemplate: (templateId: string, id: string, name?: string) =>
+  addFromTemplate: (templateId: string, id: string, name?: string, overrides?: Record<string, Json>) =>
     request<Component>("POST", "/plant/components/from-template", {
       template_id: templateId,
       id,
       ...(name ? { name } : {}),
+      ...(overrides ? { overrides } : {}),
     }),
   updateComponent: (c: Component) =>
     request<Component>("PUT", `/plant/components/${encodeURIComponent(c.id)}`, c),

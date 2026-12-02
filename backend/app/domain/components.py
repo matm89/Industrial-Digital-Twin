@@ -141,11 +141,15 @@ class GasTank(ComponentBase):
 
 class Valve(ComponentBase):
     label: ClassVar[str] = "Válvula"
-    summary: ClassVar[str] = "Válvula on/off o modulante con finales de carrera y fallo seguro."
+    summary: ClassVar[str] = (
+        "Válvula on/off o proporcional (modulante) con finales de carrera y fallo seguro."
+    )
 
     kind: Literal["valve"] = "valve"
     fluid_type: Fluid = Field(alias="fluid", description="Fluido que maneja")
-    actuation: Literal["on_off", "modulating"]
+    actuation: Literal["on_off", "modulating"] = Field(
+        description="on_off = todo/nada (open_cmd); modulating = proporcional (position_sp 0..1)"
+    )
     kv_max_m3h: float = Field(gt=0, description="Kv a apertura máxima (m³/h)")
     stroke_time_s: float = Field(gt=0, description="Tiempo de carrera completa 0→1 (s)")
     fail_position: Literal["open", "closed", "last"]

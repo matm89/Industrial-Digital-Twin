@@ -108,7 +108,7 @@ def test_api_list_templates_and_filter(client: TestClient) -> None:
     assert all(t["builtin"] for t in all_t)
     valves = client.get(f"{C}/templates", params={"kind": "valve"}).json()
     assert valves and {t["kind"] for t in valves} == {"valve"}
-    on_off = next(t for t in valves if t["id"] == "valve_on_off_h2")
+    on_off = next(t for t in valves if t["id"] == "valve_on_off")
     assert {s["suffix"] for s in on_off["signals"]} == {"open_cmd", "zso", "zsc"}
 
 
@@ -134,10 +134,10 @@ def test_api_custom_template_lifecycle(client: TestClient) -> None:
 
 
 def test_api_cannot_delete_or_shadow_builtin(client: TestClient) -> None:
-    r = client.delete(f"{C}/templates/valve_on_off_h2")
+    r = client.delete(f"{C}/templates/valve_on_off")
     assert r.status_code == 409 and r.json()["error"]["code"] == "template_builtin"
     assert client.delete(f"{C}/templates/nada").status_code == 404
-    shadow = {"id": "valve_on_off_h2", "kind": "valve", "name": "x", "params": {}}
+    shadow = {"id": "valve_on_off", "kind": "valve", "name": "x", "params": {}}
     assert client.post(f"{C}/templates", json=shadow).status_code in (409, 422)
 
 
@@ -150,7 +150,7 @@ def test_api_create_from_template(client: TestClient) -> None:
     r = client.post(
         f"{P}/components/from-template",
         json={
-            "template_id": "valve_modulating_h2",
+            "template_id": "valve_proportional",
             "id": "v_h2_01",
             "overrides": {"kv_max_m3h": 6},
         },
@@ -183,7 +183,7 @@ def test_api_many_instances_from_one_template(client: TestClient) -> None:
     for i in range(1, 4):
         r = client.post(
             f"{P}/components/from-template",
-            json={"template_id": "valve_on_off_water", "id": f"v_w_{i:02d}"},
+            json={"template_id": "valve_on_off", "id": f"v_w_{i:02d}"},
         )
         assert r.status_code == 201
     ids = {s["id"] for s in client.get(f"{P}/signals").json()}

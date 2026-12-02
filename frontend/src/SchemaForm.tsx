@@ -1,4 +1,5 @@
 import { Filter } from "./components";
+import { boolLabels, optionLabel } from "./labels";
 import type { Draft, Field } from "./schema";
 
 /** Formulario genérico: un campo por entrada de `fields`, en ese orden. */
@@ -18,10 +19,20 @@ export function SchemaForm(props: {
         const locked = props.locked?.includes(f.key);
         const options = props.options?.[f.key] ?? f.options;
         if (f.kind === "boolean") {
+          const [off, on] = boolLabels(f.key);
           return (
-            <label key={f.key} className="hint check" title={f.description}>
-              <input type="checkbox" checked={value === true} onChange={(e) => set(e.target.checked)} /> {f.key}
-            </label>
+            <div key={f.key} title={f.description}>
+              <Filter label={f.key}>
+                <select
+                  value={value === true ? "true" : "false"}
+                  disabled={locked}
+                  onChange={(e) => set(e.target.value === "true")}
+                >
+                  <option value="false">{off}</option>
+                  <option value="true">{on}</option>
+                </select>
+              </Filter>
+            </div>
           );
         }
         let input;
@@ -30,7 +41,7 @@ export function SchemaForm(props: {
             <select value={String(value)} disabled={locked} onChange={(e) => set(e.target.value)}>
               {(f.nullable || !options.includes(String(value))) && <option value="">—</option>}
               {options.map((o) => (
-                <option key={o} value={o}>{o}</option>
+                <option key={o} value={o}>{optionLabel(f.key, o)}</option>
               ))}
             </select>
           );
