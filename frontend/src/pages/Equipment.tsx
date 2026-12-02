@@ -580,7 +580,7 @@ function AddDialog(props: { onClose: () => void; onDone: (id: string) => void | 
       .then((sc) => {
         const f = fieldsOf(schemaByKind(sc, "valve"), sc).find((x) => x.key === "fluid");
         setFluids(f?.options ?? []);
-        const g = fieldsOf(schemaByKind(sc, "gas_tank"), sc).find((x) => x.key === "gas");
+        const g = fieldsOf(schemaByKind(sc, "gas_tank"), sc).find((x) => x.key === "gas"); // mismo enum en compresor
         setGases(g?.options ?? []);
       })
       .catch((e) => setError(describeError(e)));
@@ -589,9 +589,10 @@ function AddDialog(props: { onClose: () => void; onDone: (id: string) => void | 
   const chosen = templates.find((t) => t.id === templateId);
   // El fluido de una válvula y el gas/volumen de un depósito de gas son parámetros, no de la plantilla.
   const needsFluid = chosen?.kind === "valve";
-  const needsGas = chosen?.kind === "gas_tank";
-  const volumeOk = volume.trim() !== "" && Number.isFinite(Number(volume)) && Number(volume) > 0;
-  const overrides: Record<string, Json> | undefined = needsFluid ? { fluid } : needsGas ? { gas: fluid, volume_m3: Number(volume) } : undefined;
+  const needsGas = chosen?.kind === "gas_tank" || chosen?.kind === "compressor";
+  const needsVolume = chosen?.kind === "gas_tank";
+  const volumeOk = !needsVolume || (volume.trim() !== "" && Number.isFinite(Number(volume)) && Number(volume) > 0);
+  const overrides: Record<string, Json> | undefined = needsFluid ? { fluid } : needsGas ? { gas: fluid, ...(needsVolume ? { volume_m3: Number(volume) } : {}) } : undefined;
 
   async function submit() {
     try {
@@ -609,7 +610,7 @@ function AddDialog(props: { onClose: () => void; onDone: (id: string) => void | 
       footer={
         <>
           <button className="btn" onClick={props.onClose}>Cancelar</button>
-          <button className="btn primary" disabled={!templateId || !id.trim() || ((needsFluid || needsGas) && !fluid) || (needsGas && !volumeOk)} onClick={() => void submit()}>
+          <button className="btn primary" disabled={!templateId || !id.trim() || ((needsFluid || needsGas) && !fluid) || !volumeOk} onClick={() => void submit()}>
             Añadir
           </button>
         </>
@@ -634,7 +635,7 @@ function AddDialog(props: { onClose: () => void; onDone: (id: string) => void | 
           </select>
         </Filter>
       )}
-      {needsGas && (
+      {needsVolume && (
         <Filter label="Volumen">
           <UnitInput value={volume} onChange={setVolume} quantity={QUANTITIES.volume} />
         </Filter>

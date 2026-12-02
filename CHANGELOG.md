@@ -17,6 +17,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 - Empaquetado como .exe/Linux (PyInstaller + pywebview): aplazado hasta tener un MVP aceptable
   con BE y FE.
 
+## [0.11.3] - 2026-12-02
+
+### Cambiado
+- Lista de plantillas simplificada a 6 genéricas: **Válvula on/off, Válvula proporcional, Motor,
+  Compresor, Depósito de agua, Depósito de gas**. Desaparecen "Motor velocidad fija/con variador"
+  (ahora `variable_speed` es un parámetro) y "Compresor H2/aire" (el gas se elige al añadirlo).
+- Tests: 555 → 553.
+
 ## [0.11.2] - 2026-12-02
 
 ### Eliminado

@@ -5,7 +5,7 @@ La planta se describe con tres niveles:
 
 1. **Tipo (código):** clase Pydantic con física, protecciones y señales (`WaterTank`, `GasTank`, `Valve`; próximos: `Motor`, `Compressor`, sensores digitales). Registrado en `app/domain/catalog.py` (`COMPONENT_CLASSES`) y en la unión `Component`. Un test exige que ambos coincidan.
 2. **Plantilla (datos):** parámetros reutilizables (`app/domain/templates.py`). Hay una librería integrada de solo lectura (valores de **ejemplo**, no de la planta real) y plantillas propias creadas por API (en memoria por ahora).
-   Las plantillas no llevan fluido ni tamaño en el nombre: la válvula pide el **fluido** y el depósito de gas pide **gas** (aire/H2) y **volumen** al añadirlos (`overrides` de `from-template`); el resto se ajusta luego en Parámetros. Plantillas: válvula on/off y proporcional, motor fijo y con variador, compresor H2 y aire, depósito de agua y depósito de gas.
+   Las plantillas no llevan fluido ni tamaño en el nombre: la válvula pide el **fluido**, el compresor y el depósito de gas piden el **gas** (aire/H2) y el depósito de gas además el **volumen**, todo al añadirlos (`overrides` de `from-template`); el resto se ajusta luego en Parámetros. Plantillas (6): válvula on/off, válvula proporcional, motor (fijo o variador con `variable_speed`), compresor, depósito de agua y depósito de gas.
 3. **Instancia (planta):** `POST /plant/components/from-template` con `template_id`, `id`, `name` opcional y `overrides`. `kind` e `id` no se pueden sobrescribir. El resultado se valida igual que un componente creado a mano.
 
 ## Señales declaradas

@@ -105,7 +105,7 @@ ITWIN_DATA_DIR=./data      # vacío = solo memoria
 
 ```bash
 cd backend
-ruff check . ; ruff format --check . ; mypy app ; pytest     # 555 tests
+ruff check . ; ruff format --check . ; mypy app ; pytest     # 553 tests
 ```
 
 ### 6️⃣ Sondeo de un PLC (solo lectura)
@@ -159,7 +159,7 @@ Industrial-Digital-Twin/
 │   └── src/
 ├── docs/                 # Diseño (01–10) y notas de implementación (11–22)
 ├── prompts/              # Prompts de arranque para Claude Code
-├── CHANGELOG.md          # Registro de cambios (hoy v0.11.2)
+├── CHANGELOG.md          # Registro de cambios (hoy v0.11.3)
 └── README.md
 ```
 

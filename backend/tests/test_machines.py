@@ -234,8 +234,12 @@ def test_speed_sensor_targets_and_scale() -> None:
 
 
 def test_motor_and_compressor_from_template_via_api(client: TestClient) -> None:
-    for tid, cid in (("motor_vfd", "m_pump"), ("compressor_h2", "c_h2")):
-        r = client.post(f"{P}/components/from-template", json={"template_id": tid, "id": cid})
+    for tid, cid, over in (
+        ("motor", "m_pump", {"variable_speed": True}),
+        ("compressor", "c_h2", {"gas": "h2"}),
+    ):
+        body = {"template_id": tid, "id": cid, "overrides": over}
+        r = client.post(f"{P}/components/from-template", json=body)
         assert r.status_code == 201, r.text
     ids = {s["id"] for s in client.get(f"{P}/signals").json()}
     assert {"m_pump.speed_sp", "m_pump.run_cmd", "c_h2.run_fb", "c_h2.fault"} <= ids
