@@ -12,6 +12,9 @@ import type {
   ValidationReport,
   Component,
   Json,
+  PlcConnectResult,
+  PlcSettings,
+  PlcStatus,
   SensorKindInfo,
 } from "./types";
 import { loadSchemas } from "./schema";
@@ -82,6 +85,13 @@ export const api = {
   deleteMapping: (signalId: string) =>
     request<void>("DELETE", `/mapping/signals/${encodeURIComponent(signalId)}`),
   mappingValidation: () => request<ValidationReport>("GET", "/mapping/validate"),
+  plc: () => request<PlcStatus>("GET", "/plc"),
+  plcConfig: () => request<PlcSettings>("GET", "/plc/config"),
+  savePlcConfig: (c: PlcSettings) => request<PlcSettings>("PUT", "/plc/config", c),
+  plcConnect: () => request<PlcConnectResult>("POST", "/plc/connect"),
+  plcDisconnect: () => request<PlcStatus>("POST", "/plc/disconnect"),
+  plcWriteEnabled: (enabled: boolean) =>
+    request<PlcStatus>("PUT", "/plc/write-enabled", { enabled }),
   sim: () => request<SimState>("GET", "/simulation"),
   simAction: (action: "load" | "start" | "pause" | "resume" | "reset" | "step") =>
     request<SimState>("POST", `/simulation/${action}`, action === "step" ? {} : undefined),

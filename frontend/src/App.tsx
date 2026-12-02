@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { EquipmentPage } from "./pages/Equipment";
 import { MappingPage } from "./pages/Mapping";
+import { PlcPage } from "./pages/Plc";
 import { SimulationPage } from "./pages/Simulation";
 
 const ROUTES = [
   { id: "equipos", label: "Equipos", page: <EquipmentPage /> },
   { id: "mapping", label: "Mapping PLC", page: <MappingPage /> },
+  { id: "plc", label: "Conexión PLC", page: <PlcPage /> },
   { id: "simulacion", label: "Simulación", page: <SimulationPage /> },
 ] as const;
 

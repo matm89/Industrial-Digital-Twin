@@ -124,6 +124,7 @@ export interface SimState {
     compute_time_s: number | null;
     realtime_factor: number | null;
     last_error: string | null;
+    plc_comm_lost?: string[];
   };
 }
 
@@ -156,4 +157,39 @@ export interface SensorKindInfo {
   trips_when?: "above" | "below" | null;
   default_contact?: string;
   operator?: boolean;
+}
+
+export interface PlcSettings {
+  s7: { host: string; rack: number; slot: number; port: number } | null;
+  opcua: { url: string; username: string | null; password_env: string | null } | null;
+  timeout_s: number;
+  reconnect_s: number;
+  poll_s: number;
+  stale_after_s: number;
+  on_comm_loss: "hold" | "safe_state";
+}
+
+export interface PlcLinkStatus {
+  running: boolean;
+  write_enabled: boolean;
+  cycles: number;
+  cycle_ms: number | null;
+  last_read_age_s: number | null;
+  comm_lost: string[];
+  transports: Record<string, { connected: boolean; last_error: string | null }>;
+  fatal: string | null;
+}
+
+export interface PlcStatus {
+  connected: boolean;
+  write_enabled: boolean;
+  link: PlcLinkStatus | null;
+  mapping_changed: boolean;
+  libraries: Record<string, boolean>;
+  config: PlcSettings;
+}
+
+export interface PlcConnectResult {
+  status: PlcStatus;
+  first_connection_errors: Record<string, string>;
 }

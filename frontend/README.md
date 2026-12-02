@@ -19,5 +19,6 @@ relativas (`base: "./"`), de modo que el mismo build sirve para el empaquetado e
 
 ## Pantallas
 - **Equipos**: maestro–detalle (filtros, lista, cabecera, pestañas Señales/Parámetros (editables)/Sensores (alta, edición, borrado)/Conexiones, alta desde plantilla, borrado, alta/borrado de conexiones).
+- **Conexión PLC**: configuración S7comm/OPC UA, conectar/desconectar, estado por transporte y escritura con confirmación.
 - **Mapping PLC**: revisión, huella, señales mapeadas y sin mapear; clic en una señal para editar su mapping.
 - **Simulación**: cargar, iniciar, pausar, reanudar, paso, reiniciar, cadencia/velocidad, órdenes manuales, señales hacia el PLC y eventos (sondeo cada 0,5 s).

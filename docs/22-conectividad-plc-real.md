@@ -1,7 +1,7 @@
 # 22 · Conectividad real con el PLC (S7comm y OPC UA)
 
 Estado: **v0.7.0**. Sustituye a la memoria simulada del doc 19 por adaptadores reales y añade la
-conexión controlada desde la API. El FE todavía no tiene pantalla de conexión (pendiente).
+conexión controlada desde la API. La pantalla de conexión del FE está en el doc 21 (0.8.0).
 
 ## Qué hay
 
@@ -110,8 +110,6 @@ certificados (hoy: sin cifrado, usuario/contraseña opcionales), suscripciones O
 
 ## Pendiente
 
-- Pantalla «Conexión PLC» en el FE (configuración, conectar/desconectar, estado, interruptor de
-  escritura con confirmación).
 - Probar contra OpenPLC y contra el S7-1500 real; ajustar tiempos con medidas.
 - OPC UA con política de seguridad (certificados) y suscripciones en lugar de sondeo.
 - Aplicar un cambio de mapping sin reconectar (hoy: reconectar).

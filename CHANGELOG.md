@@ -5,11 +5,18 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 ## [Sin publicar]
 
 ### Pendiente
-- Pantalla «Conexión PLC» en el FE; probar contra OpenPLC y un S7-1500 real; OPC UA con certificados
-  y suscripciones.
+- Probar contra OpenPLC y un S7-1500 real; OPC UA con certificados y suscripciones.
 - Sensores de operador/conexión y sensores sin equipo desde la UI; importador de P&ID (derivaciones en T).
 - Empaquetado como .exe/Linux (PyInstaller + pywebview): aplazado hasta tener un MVP aceptable
   con BE y FE.
+
+## [0.8.0] - 2026-12-02
+
+### Añadido
+- Pantalla «Conexión PLC» (`#/plc`): configuración S7comm/OPC UA, conectar y desconectar, estado
+  por transporte, habilitar/vetar la escritura con confirmación, y avisos (mapping cambiado,
+  primera conexión fallida). La pantalla Simulación avisa de la pérdida de comunicación.
+- Backend sin cambios.
 
 ## [0.7.0] - 2026-12-02
 

@@ -64,6 +64,25 @@ reglas (`schema.ts`, `SchemaForm.tsx`). Campos anidados u opcionales complejos s
 Límites actuales: los sensores de operador (PB, SS, ES) y los de conexión no se crean desde el
 equipo; los sensores sin equipo (`AI` simulado) tampoco aparecen en ninguna lista.
 
+## Pantalla Conexión PLC (0.8.0)
+
+Ruta `#/plc`. Maneja `/api/v1/plc` (doc 22):
+
+- **Cabecera**: estado (desconectado / conectado / sin comunicación y qué transporte), escritura
+  (vetada o HABILITADA), pasadas, tiempo de ciclo, edad de la última lectura y política ante fallo.
+- **Configuración** (solo desconectado): S7comm (host, rack, slot, puerto) y/u OPC UA (URL, usuario,
+  nombre de la variable de entorno de la contraseña), tiempos y política `hold`/`safe_state`. No
+  hay valores de PLC por defecto en la lógica: rack, slot y puertos los pone el usuario.
+  Conectar guarda lo que se ve en pantalla y conecta.
+- **Transportes**: estado y último error de cada enlace; aviso si falta la librería opcional.
+- **Escritura**: «Habilitar escritura…» abre una confirmación que indica cuántas señales tienen
+  acceso `write_allowed`; se veta sola al desconectar y nunca se guarda.
+- Avisos: mapping cambiado desde la conexión, fallo en la primera conexión y error interno del
+  enlace. La pantalla Simulación avisa también si el PLC pierde la comunicación.
+- Verificado con Playwright contra servidores S7 y OPC UA reales (conectar, escritura vetada y
+  habilitada con la realimentación llegando por OPC UA, puerto erróneo con estado seguro, aviso en
+  Simulación; sin errores de consola).
+
 ## Pendiente
 
 - Forzados de sensores, curvas y fallos de línea desde la simulación.

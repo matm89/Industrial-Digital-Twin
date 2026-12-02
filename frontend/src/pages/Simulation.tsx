@@ -132,6 +132,12 @@ export function SimulationPage() {
           </span>
         </div>
         {error && <Message kind="err">{error}</Message>}
+        {(state?.stats.plc_comm_lost?.length ?? 0) > 0 && (
+          <Message kind="err">
+            Sin comunicación con el PLC ({state?.stats.plc_comm_lost?.join(", ")}). Revisa la pantalla
+            Conexión PLC.
+          </Message>
+        )}
         {state?.stats.last_error && <Message kind="warnmsg">Último error del motor: {state.stats.last_error}</Message>}
 
         <div className="cols">
