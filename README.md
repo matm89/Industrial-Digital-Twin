@@ -39,7 +39,7 @@ El **PLC ejecuta el control, los interlocks y la seguridad**; el gemelo digital 
 | Tecnología                     | Uso                                                      |
 | ------------------------------ | -------------------------------------------------------- |
 | ⚛️ **React 18 + TypeScript**   | Interfaz                                                 |
-| ⚡ **Vite**                    | Desarrollo y *build* (≈ 61 KB gzip)                      |
+| ⚡ **Vite**                    | Desarrollo y *build* (≈ 63 KB gzip)                      |
 | 🎨 **CSS propio**              | Estilo tipo MES, sin librerías de UI                     |
 | 📐 **Formularios por esquema** | Se generan desde el OpenAPI del backend                  |
 | 📏 **Selector de unidades**    | El FE convierte a SI antes de hablar con el BE           |
