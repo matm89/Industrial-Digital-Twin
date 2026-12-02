@@ -1,0 +1,138 @@
+"""Almacenes de la planta en edición y de las plantillas propias.
+
+Viven en memoria y, si se indica un directorio de datos, se guardan en JSON tras cada cambio
+y se recargan al arrancar (``app.persistence``).
+"""
+
+from pathlib import Path
+
+from pydantic import ValidationError
+
+from app.domain.components import Component
+from app.domain.digital import DigitalSensor
+from app.domain.plant import Connection, Plant
+from app.domain.sensors import Sensor
+from app.domain.templates import BUILTIN_TEMPLATES, ComponentTemplate
+from app.persistence import (
+    PLANT_FILE,
+    TEMPLATES_FILE,
+    PersistenceError,
+    read_json,
+    write_json_atomic,
+)
+
+
+class PlantStore:
+    def __init__(self, data_dir: Path | None = None) -> None:
+        self._path = None if data_dir is None else data_dir / PLANT_FILE
+        self._plant = Plant()
+        if self._path is not None and (raw := read_json(self._path)) is not None:
+            try:
+                self._plant = Plant.model_validate(raw)
+            except ValidationError as exc:
+                raise PersistenceError(f"{self._path} no es una planta válida: {exc}") from exc
+
+    def _save(self) -> None:
+        if self._path is not None:
+            write_json_atomic(self._path, self._plant.model_dump(mode="json"))
+
+    def get(self) -> Plant:
+        return self._plant.model_copy(deep=True)
+
+    def replace(self, plant: Plant) -> Plant:
+        self._plant = plant.model_copy(deep=True)
+        self._save()
+        return self.get()
+
+    def component(self, component_id: str) -> Component | None:
+        return next((c for c in self._plant.components if c.id == component_id), None)
+
+    def add_component(self, component: Component) -> None:
+        self._plant.components.append(component)
+        self._save()
+
+    def replace_component(self, component: Component) -> None:
+        self._plant.components = [
+            component if c.id == component.id else c for c in self._plant.components
+        ]
+        self._save()
+
+    def remove_component(self, component_id: str) -> None:
+        self._plant.components = [c for c in self._plant.components if c.id != component_id]
+        self._save()
+
+    def connection(self, connection_id: str) -> Connection | None:
+        return next((c for c in self._plant.connections if c.id == connection_id), None)
+
+    def add_connection(self, connection: Connection) -> None:
+        self._plant.connections.append(connection)
+        self._save()
+
+    def remove_connection(self, connection_id: str) -> None:
+        self._plant.connections = [c for c in self._plant.connections if c.id != connection_id]
+        self._save()
+
+    def sensor(self, sensor_id: str) -> Sensor | None:
+        return next((s for s in self._plant.sensors if s.id == sensor_id), None)
+
+    def add_sensor(self, sensor: Sensor) -> None:
+        self._plant.sensors.append(sensor)
+        self._save()
+
+    def replace_sensor(self, sensor: Sensor) -> None:
+        self._plant.sensors = [sensor if s.id == sensor.id else s for s in self._plant.sensors]
+        self._save()
+
+    def remove_sensor(self, sensor_id: str) -> None:
+        self._plant.sensors = [s for s in self._plant.sensors if s.id != sensor_id]
+        self._save()
+
+    def digital_sensor(self, sensor_id: str) -> DigitalSensor | None:
+        return next((s for s in self._plant.digital_sensors if s.id == sensor_id), None)
+
+    def add_digital_sensor(self, sensor: DigitalSensor) -> None:
+        self._plant.digital_sensors.append(sensor)
+        self._save()
+
+    def remove_digital_sensor(self, sensor_id: str) -> None:
+        self._plant.digital_sensors = [s for s in self._plant.digital_sensors if s.id != sensor_id]
+        self._save()
+
+
+class TemplateStore:
+    """Plantillas integradas (solo lectura) más las del usuario (persistentes con directorio)."""
+
+    def __init__(self, data_dir: Path | None = None) -> None:
+        self._path = None if data_dir is None else data_dir / TEMPLATES_FILE
+        self._builtin = {t.id: t for t in BUILTIN_TEMPLATES}
+        self._custom: dict[str, ComponentTemplate] = {}
+        if self._path is not None and (raw := read_json(self._path)) is not None:
+            try:
+                for item in raw["templates"]:
+                    template = ComponentTemplate.model_validate(item)
+                    self._custom[template.id] = template
+            except (ValidationError, KeyError, TypeError) as exc:
+                raise PersistenceError(f"{self._path} no es válido: {exc}") from exc
+
+    def _save(self) -> None:
+        if self._path is not None:
+            data = {"templates": [t.model_dump(mode="json") for t in self._custom.values()]}
+            write_json_atomic(self._path, data)
+
+    def list(self, kind: str | None = None) -> list[ComponentTemplate]:
+        items = [*self._builtin.values(), *self._custom.values()]
+        return [t for t in items if kind is None or t.kind == kind]
+
+    def get(self, template_id: str) -> ComponentTemplate | None:
+        return self._builtin.get(template_id) or self._custom.get(template_id)
+
+    def add(self, template: ComponentTemplate) -> None:
+        self._custom[template.id] = template
+        self._save()
+
+    def remove(self, template_id: str) -> None:
+        self._custom.pop(template_id, None)
+        self._save()
+
+    def is_builtin(self, template_id: str) -> bool:
+        return template_id in self._builtin

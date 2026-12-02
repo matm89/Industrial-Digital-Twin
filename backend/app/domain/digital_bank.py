@@ -1,0 +1,78 @@
+"""Banco de sensores digitales: estado por sensor y órdenes de operador/forzado en caliente."""
+
+from collections.abc import Mapping, Sequence
+
+from app.domain.digital import (
+    DigitalLineFault,
+    DigitalReading,
+    DigitalSensor,
+    DigitalState,
+    step_digital,
+)
+
+
+class DigitalBank:
+    def __init__(self, sensors: Sequence[DigitalSensor]) -> None:
+        ids = [s.id for s in sensors]
+        if len(ids) != len(set(ids)):
+            raise ValueError("Ids de sensor digital duplicados")
+        self._sensors = {s.id: s for s in sensors}
+        self.reset()
+
+    def reset(self) -> None:
+        self._state = {i: DigitalState() for i in self._sensors}
+        self._inputs = {i: s.initial_state for i, s in self._sensors.items()}
+        self._forced = {
+            i: s.forced_value if s.mode == "forced" else None for i, s in self._sensors.items()
+        }
+        self._line: dict[str, DigitalLineFault] = {
+            i: s.line_fault for i, s in self._sensors.items()
+        }
+
+    def _require(self, sensor_id: str) -> DigitalSensor:
+        try:
+            return self._sensors[sensor_id]
+        except KeyError:
+            raise ValueError(f"Sensor digital desconocido: {sensor_id}") from None
+
+    def set_input(self, sensor_id: str, pressed: bool) -> None:
+        """Estado de un elemento de operador (pulsador, selector, seta)."""
+        if not self._require(sensor_id).is_operator:
+            raise ValueError(f"{sensor_id} no es un elemento de operador")
+        self._inputs[sensor_id] = pressed
+
+    def set_forced(self, sensor_id: str, value: bool | None) -> None:
+        """Fija la condición (True = disparo/pulsado); None vuelve al proceso."""
+        self._require(sensor_id)
+        self._forced[sensor_id] = value
+
+    def set_line_fault(self, sensor_id: str, fault: DigitalLineFault) -> None:
+        self._require(sensor_id)
+        self._line[sensor_id] = fault
+
+    def active_forcings(self) -> dict[str, dict[str, object]]:
+        """Qué hay forzado o averiado ahora mismo (para avisar en la interfaz)."""
+        return {
+            "forced": {i: v for i, v in self._forced.items() if v is not None},
+            "line_faults": {i: f for i, f in self._line.items() if f != "none"},
+        }
+
+    def step(self, process_values: Mapping[str, Mapping[str, float]]) -> dict[str, DigitalReading]:
+        readings: dict[str, DigitalReading] = {}
+        for sid, base in self._sensors.items():
+            forced = self._forced[sid]
+            sensor = base.model_copy(
+                update={
+                    "mode": "forced" if forced is not None else "process",
+                    "forced_value": forced,
+                    "line_fault": self._line[sid],
+                }
+            )
+            value: float | None = None
+            key = sensor.process_key
+            if not sensor.is_operator and sensor.target is not None and key:
+                value = process_values.get(sensor.target, {}).get(key)
+            readings[sid], self._state[sid] = step_digital(
+                sensor, value, self._inputs[sid], self._state[sid]
+            )
+        return readings
