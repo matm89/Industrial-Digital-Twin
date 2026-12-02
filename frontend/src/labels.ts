@@ -38,3 +38,7 @@ export const BOOL_LABELS: Record<string, [string, string]> = {
 
 export const optionLabel = (key: string, value: string): string => OPTION_LABELS[key]?.[value] ?? value;
 export const boolLabels = (key: string): [string, string] => BOOL_LABELS[key] ?? ["No", "Sí"];
+
+/** Nombre visible de un parámetro (por defecto, el nombre del campo de la API). */
+export const FIELD_LABELS: Record<string, string> = { kind: "Tipo" };
+export const fieldLabel = (key: string): string => FIELD_LABELS[key] ?? key;

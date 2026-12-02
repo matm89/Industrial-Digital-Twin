@@ -1,5 +1,5 @@
 import { Filter } from "./components";
-import { boolLabels, optionLabel } from "./labels";
+import { boolLabels, fieldLabel, optionLabel } from "./labels";
 import type { Draft, Field } from "./schema";
 import { UnitInput } from "./UnitInput";
 import { quantityOfKey, quantityOfSI } from "./units";
@@ -26,7 +26,7 @@ export function SchemaForm(props: {
           const [off, on] = boolLabels(f.key);
           return (
             <div key={f.key} title={f.description}>
-              <Filter label={f.key}>
+              <Filter label={fieldLabel(f.key)}>
                 <select
                   value={value === true ? "true" : "false"}
                   disabled={locked}
@@ -87,7 +87,7 @@ export function SchemaForm(props: {
         }
         return (
           <div key={f.key} title={f.description}>
-            <Filter label={f.key}>{input}</Filter>
+            <Filter label={fieldLabel(f.key)}>{input}</Filter>
           </div>
         );
       })}

@@ -17,6 +17,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 - Empaquetado como .exe/Linux (PyInstaller + pywebview): aplazado hasta tener un MVP aceptable
   con BE y FE.
 
+## [0.11.5] - 2026-12-02
+
+### Cambiado
+- Frontend: el campo `kind` de los formularios de sensor se muestra como **Tipo**
+  (`fieldLabel` en `labels.ts`; la interfaz sigue solo en español, sin i18n por ahora).
+
 ## [0.11.4] - 2026-12-02
 
 ### Cambiado
