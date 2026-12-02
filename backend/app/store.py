@@ -4,6 +4,8 @@ Viven en memoria y, si se indica un directorio de datos, se guardan en JSON tras
 y se recargan al arrancar (``app.persistence``).
 """
 
+import hashlib
+import json
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -13,7 +15,9 @@ from app.domain.digital import DigitalSensor
 from app.domain.plant import Connection, Plant
 from app.domain.sensors import Sensor
 from app.domain.templates import BUILTIN_TEMPLATES, ComponentTemplate
+from app.mapping.models import MappingSet
 from app.persistence import (
+    MAPPING_FILE,
     PLANT_FILE,
     TEMPLATES_FILE,
     PersistenceError,
@@ -136,3 +140,41 @@ class TemplateStore:
 
     def is_builtin(self, template_id: str) -> bool:
         return template_id in self._builtin
+
+
+class MappingStore:
+    """Mapping de señales con número de revisión y huella (versión usada en cada sesión)."""
+
+    def __init__(self, data_dir: Path | None = None) -> None:
+        self._path = None if data_dir is None else data_dir / MAPPING_FILE
+        self._mapping = MappingSet()
+        self._revision = 0
+        if self._path is not None and (raw := read_json(self._path)) is not None:
+            try:
+                self._mapping = MappingSet.model_validate(raw["mapping"])
+                self._revision = int(raw["revision"])
+            except (ValidationError, KeyError, TypeError, ValueError) as exc:
+                raise PersistenceError(f"{self._path} no es válido: {exc}") from exc
+
+    @property
+    def revision(self) -> int:
+        return self._revision
+
+    @property
+    def digest(self) -> str:
+        """Huella estable del contenido (12 hex): identifica la versión exacta del mapping."""
+        canonical = json.dumps(self._mapping.model_dump(mode="json"), sort_keys=True)
+        return hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:12]
+
+    def get(self) -> MappingSet:
+        return self._mapping.model_copy(deep=True)
+
+    def replace(self, mapping: MappingSet) -> MappingSet:
+        self._mapping = mapping.model_copy(deep=True)
+        self._revision += 1
+        if self._path is not None:
+            write_json_atomic(
+                self._path,
+                {"revision": self._revision, "mapping": self._mapping.model_dump(mode="json")},
+            )
+        return self.get()

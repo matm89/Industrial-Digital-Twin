@@ -13,6 +13,7 @@ from typing import Any
 
 PLANT_FILE = "plant.json"
 TEMPLATES_FILE = "templates.json"
+MAPPING_FILE = "mapping.json"
 
 
 class PersistenceError(Exception):

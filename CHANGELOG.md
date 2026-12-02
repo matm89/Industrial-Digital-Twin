@@ -6,8 +6,18 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ### Pendiente
 - Runner en tiempo real y endpoints de control (start/pause/step/state).
-- Mapping de señales y adaptador S7comm a bytes de marcas (OpenPLC por OPC UA como entorno de prueba).
-- Frontend (React) e importador de P&ID (incluye derivaciones en T).
+- Adaptador S7comm real (python-snap7) a marcas/DB y adaptador OPC UA (OpenPLC como entorno de prueba).
+- Frontend ligero (React + Vite) empaquetable como .exe/Linux e importador de P&ID (derivaciones en T).
+
+## [0.2.0] - 2026-12-02
+
+### Añadido
+- Mapping de señales gemelo ↔ PLC (S7 marcas/DB y OPC UA): tipos, escalado lineal SI ↔ crudo,
+  polaridad, `bad_raw`, validación (solapes, sentidos, tipos), revisión y huella, persistencia
+  en `mapping.json` y API `/api/v1/mapping`.
+- Codec S7 big-endian con casos límite y puente `MappingBridge` con memoria de PLC simulada;
+  escritura al PLC con doble permiso (desactivada por defecto).
+- Doc 19.
 
 ## [0.1.0] - 2026-12-02
 

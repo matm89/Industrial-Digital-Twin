@@ -11,6 +11,7 @@ from app.domain.digital import KIND_INFO as DIGITAL_KIND_INFO
 from app.domain.digital import DigitalSensor
 from app.domain.flows import WATER_DENSITY, G
 from app.domain.sensors import KIND_INFO, Sensor
+from app.domain.signals import Signal
 
 PORT_REF_PATTERN = r"^[a-z][a-z0-9_]{0,39}\.(inlet|outlet)$"
 
@@ -314,12 +315,42 @@ def validate_plant(plant: Plant) -> ValidationReport:
     return ValidationReport(valid=not any(i.severity == "error" for i in issues), issues=issues)
 
 
+def plant_signals(plant: Plant) -> list[Signal]:
+    """Señales que la planta expone al PLC: componentes y sensores analógicos y digitales."""
+    signals = [sig for c in plant.components for sig in c.signals()]
+    signals += [
+        Signal(
+            id=s.id,
+            source="sensor",
+            owner_id=s.target or s.id,
+            direction="feedback",
+            data_type="real",
+            unit=s.unit,
+            description=KIND_INFO[s.kind].description,
+        )
+        for s in plant.sensors
+    ]
+    signals += [
+        Signal(
+            id=d.id,
+            source="sensor",
+            owner_id=d.target or d.id,
+            direction="feedback",
+            data_type="bool",
+            description=f"{d.info.description} (contacto {d.contact_type})",
+        )
+        for d in plant.digital_sensors
+    ]
+    return signals
+
+
 def blocking_issues(report: ValidationReport) -> list[Issue]:
     """Errores que impiden incluso guardar un borrador."""
     return [i for i in report.issues if i.severity == "error" and i.code not in DRAFT_ALLOWED_CODES]
 
 
 __all__ = [
+    "plant_signals",
     "PORTS",
     "PORT_REF_PATTERN",
     "Connection",

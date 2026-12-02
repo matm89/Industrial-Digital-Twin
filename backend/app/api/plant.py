@@ -12,6 +12,7 @@ from app.domain.plant import (
     Plant,
     ValidationReport,
     blocking_issues,
+    plant_signals,
     validate_plant,
 )
 from app.domain.sensors import KIND_INFO, Sensor
@@ -196,32 +197,7 @@ def delete_connection(connection_id: str, store: Store) -> Response:
 
 @router.get("/signals", response_model=list[Signal], summary="Todas las señales de la planta")
 def list_signals(store: Store) -> list[Signal]:
-    plant = store.get()
-    signals = [sig for c in plant.components for sig in c.signals()]
-    signals += [
-        Signal(
-            id=s.id,
-            source="sensor",
-            owner_id=s.target or s.id,
-            direction="feedback",
-            data_type="real",
-            unit=s.unit,
-            description=KIND_INFO[s.kind].description,
-        )
-        for s in plant.sensors
-    ]
-    signals += [
-        Signal(
-            id=d.id,
-            source="sensor",
-            owner_id=d.target or d.id,
-            direction="feedback",
-            data_type="bool",
-            description=f"{d.info.description} (contacto {d.contact_type})",
-        )
-        for d in plant.digital_sensors
-    ]
-    return signals
+    return plant_signals(store.get())
 
 
 @router.get("/sensor-kinds", summary="Tipos de instrumento soportados")

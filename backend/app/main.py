@@ -2,10 +2,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
-from app.api import catalog, health, plant
+from app.api import catalog, health, mapping, plant
 from app.config import get_settings
 from app.errors import register_error_handlers
-from app.store import PlantStore, TemplateStore
+from app.store import MappingStore, PlantStore, TemplateStore
 
 
 def create_app() -> FastAPI:
@@ -13,6 +13,7 @@ def create_app() -> FastAPI:
     app = FastAPI(title="Industrial Twin API", version=__version__)
     app.state.plant_store = PlantStore(settings.data_dir)
     app.state.template_store = TemplateStore(settings.data_dir)
+    app.state.mapping_store = MappingStore(settings.data_dir)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -23,6 +24,7 @@ def create_app() -> FastAPI:
     app.include_router(health.router, prefix="/api/v1")
     app.include_router(plant.router, prefix="/api/v1")
     app.include_router(catalog.router, prefix="/api/v1")
+    app.include_router(mapping.router, prefix="/api/v1")
     return app
 
 
