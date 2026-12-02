@@ -8,13 +8,42 @@ from typing import Protocol
 
 
 class PlcMemoryError(Exception):
-    """Acceso fuera de rango o fallo de comunicación con la memoria del PLC."""
+    """Acceso fuera de rango, dirección o nodo inexistente: falla esa señal, no el enlace."""
+
+
+class PlcCommError(PlcMemoryError):
+    """Se perdió la comunicación con el PLC o el servidor (todo el transporte, no una señal)."""
 
 
 class PlcMemory(Protocol):
     def read(self, area: str, db: int | None, start: int, size: int) -> bytes: ...
 
     def write(self, area: str, db: int | None, start: int, data: bytes) -> None: ...
+
+
+class NodeAccess(Protocol):
+    """Acceso por nodos (OPC UA). El valor llega ya tipado (bool, entero o real)."""
+
+    def read(self, node_id: str) -> bool | int | float: ...
+
+    def write(self, node_id: str, plc_type: str, value: bool | int | float) -> None: ...
+
+
+class InMemoryNodes:
+    """Nodos simulados para pruebas y desarrollo sin servidor OPC UA."""
+
+    def __init__(self, initial: dict[str, bool | int | float] | None = None) -> None:
+        self.values: dict[str, bool | int | float] = dict(initial or {})
+
+    def read(self, node_id: str) -> bool | int | float:
+        if node_id not in self.values:
+            raise PlcMemoryError(f"nodo inexistente: {node_id}")
+        return self.values[node_id]
+
+    def write(self, node_id: str, plc_type: str, value: bool | int | float) -> None:
+        if node_id not in self.values:
+            raise PlcMemoryError(f"nodo inexistente: {node_id}")
+        self.values[node_id] = value
 
 
 class InMemoryPlc:

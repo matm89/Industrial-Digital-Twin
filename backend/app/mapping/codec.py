@@ -21,21 +21,28 @@ class CodecError(ValueError):
     """Valor o bytes que no se pueden codificar/decodificar."""
 
 
-def encode(plc_type: str, raw: float) -> bytes:
-    """Valor crudo → bytes S7. Enteros: redondeo al más próximo; fuera de rango → error."""
+def coerce_raw(plc_type: str, raw: float) -> int | float:
+    """Valida un valor crudo para el tipo: finito y en rango; los enteros se redondean."""
     if plc_type == "BOOL":
-        raise CodecError("BOOL se escribe por bit (set_bit)")
+        raise CodecError("BOOL no es numérico")
     if not math.isfinite(raw):
         raise CodecError("valor no finito")
     _, low, high = PLC_TYPES[plc_type]
     if plc_type == "REAL":
         if not low <= raw <= high:
             raise CodecError("REAL fuera de rango")
-        return struct.pack(_FORMAT[plc_type], raw)
+        return float(raw)
     value = round(raw)
     if not low <= value <= high:
         raise CodecError(f"{raw} fuera del rango de {plc_type}")
-    return struct.pack(_FORMAT[plc_type], value)
+    return value
+
+
+def encode(plc_type: str, raw: float) -> bytes:
+    """Valor crudo → bytes S7. Enteros: redondeo al más próximo; fuera de rango → error."""
+    if plc_type == "BOOL":
+        raise CodecError("BOOL se escribe por bit (set_bit)")
+    return struct.pack(_FORMAT[plc_type], coerce_raw(plc_type, raw))
 
 
 def decode(plc_type: str, data: bytes) -> float:

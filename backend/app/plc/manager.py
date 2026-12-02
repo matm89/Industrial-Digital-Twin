@@ -1,0 +1,181 @@
+"""Ciclo de vida de la conexión con el PLC.
+
+Construye adaptadores, puente y enlace y los acopla al runner. Es el único sitio que une
+configuración + mapping + planta + runner. Las escrituras al PLC empiezan siempre vetadas en cada
+conexión (``set_write_enabled`` es una decisión explícita).
+"""
+
+import importlib.util
+import os
+from collections.abc import Callable, Mapping
+from dataclasses import asdict
+from typing import Any
+
+from app.domain.plant import plant_signals
+from app.mapping.validate import validate_mapping
+from app.plc.adapter_base import ReconnectingAdapter
+from app.plc.bridge import MappingBridge
+from app.plc.config import OpcUaSettings, PlcConfig, S7Settings
+from app.plc.link import PlcLink
+from app.plc.memory import PlcCommError
+from app.plc.opcua_adapter import OpcUaNodes
+from app.plc.s7_adapter import S7Memory
+from app.sim.engine import SimEvent
+from app.sim.runner import SimulationRunner
+from app.store import MappingStore, PlantStore, PlcConfigStore
+
+LIBRARIES = {"s7": "snap7", "opcua": "asyncua"}
+EXTRAS = {"s7": "s7", "opcua": "opcua"}
+
+
+class PlcManagerError(Exception):
+    def __init__(self, status: int, code: str, message: str, details: Any = None) -> None:
+        super().__init__(message)
+        self.status, self.code, self.message, self.details = status, code, message, details
+
+
+def libraries_available() -> dict[str, bool]:
+    return {name: importlib.util.find_spec(mod) is not None for name, mod in LIBRARIES.items()}
+
+
+def _default_s7(cfg: S7Settings, plc: PlcConfig) -> ReconnectingAdapter:
+    return S7Memory(
+        cfg.host, rack=cfg.rack, slot=cfg.slot, port=cfg.port,
+        timeout_s=plc.timeout_s, reconnect_s=plc.reconnect_s,
+    )  # fmt: skip
+
+
+def _default_opcua(
+    cfg: OpcUaSettings, plc: PlcConfig, env: Mapping[str, str]
+) -> ReconnectingAdapter:
+    password = None
+    if cfg.password_env is not None:
+        password = env.get(cfg.password_env)
+        if password is None:
+            raise PlcManagerError(
+                422,
+                "missing_credentials",
+                f"La variable de entorno {cfg.password_env} no está definida",
+            )
+    return OpcUaNodes(
+        cfg.url, username=cfg.username, password=password,
+        timeout_s=plc.timeout_s, reconnect_s=plc.reconnect_s,
+    )  # fmt: skip
+
+
+class PlcManager:
+    def __init__(
+        self,
+        runner: SimulationRunner,
+        mappings: MappingStore,
+        plants: PlantStore,
+        configs: PlcConfigStore,
+        *,
+        s7_factory: Callable[[S7Settings, PlcConfig], ReconnectingAdapter] = _default_s7,
+        opcua_factory: Callable[[OpcUaSettings, PlcConfig], ReconnectingAdapter] | None = None,
+        env: Mapping[str, str] | None = None,
+        check_libraries: bool = True,
+    ) -> None:
+        self._runner, self._mappings = runner, mappings
+        self._plants, self._configs = plants, configs
+        self._env = os.environ if env is None else env
+        self._s7_factory = s7_factory
+        self._opcua_factory = opcua_factory or (lambda c, p: _default_opcua(c, p, self._env))
+        self._check_libraries = check_libraries
+        self.link: PlcLink | None = None
+        self._connected_revision: int | None = None
+
+    # ------------------------------------------------------------------ conexión
+    def connect(self) -> dict[str, str]:
+        """Conecta con el PLC. Devuelve los errores de la primera conexión por transporte.
+
+        Un fallo al conectar no impide el acoplamiento: el enlace sigue reintentando con espera y
+        el estado lo muestra. Los errores de configuración sí abortan (no hay nada que reintentar).
+        """
+        if self.link is not None:
+            raise PlcManagerError(409, "plc_already_connected", "Ya hay una conexión con el PLC")
+        mapping = self._mappings.get()
+        signals = plant_signals(self._plants.get())
+        report = validate_mapping(mapping, signals)
+        if not report.valid:
+            errors = [i.model_dump() for i in report.issues if i.severity == "error"]
+            raise PlcManagerError(422, "mapping_invalid", "El mapping tiene errores", errors)
+        transports = sorted({m.transport for m in mapping.mappings if m.enabled})
+        if not transports:
+            raise PlcManagerError(422, "no_mapping", "No hay señales con mapping activo")
+        cfg = self._configs.get()
+        missing = [t for t in transports if getattr(cfg, t) is None]
+        if missing:
+            raise PlcManagerError(
+                422, "transport_not_configured",
+                f"Falta configurar la conexión de: {', '.join(missing)}", missing,
+            )  # fmt: skip
+        if self._check_libraries:
+            libs = libraries_available()
+            absent = [t for t in transports if not libs[t]]
+            if absent:
+                hint = ", ".join(
+                    f"pip install 'industrial-twin-backend[{EXTRAS[t]}]'" for t in absent
+                )
+                raise PlcManagerError(
+                    422, "adapter_unavailable", f"Falta una librería de PLC: {hint}", absent
+                )
+        adapters: dict[str, ReconnectingAdapter] = {}
+        if "s7" in transports:
+            assert cfg.s7 is not None
+            adapters["s7"] = self._s7_factory(cfg.s7, cfg)
+        if "opcua" in transports:
+            assert cfg.opcua is not None
+            adapters["opcua"] = self._opcua_factory(cfg.opcua, cfg)
+        bridge = MappingBridge(
+            mapping,
+            signals,
+            memory=adapters.get("s7"),  # type: ignore[arg-type]
+            nodes=adapters.get("opcua"),  # type: ignore[arg-type]
+            write_enabled=False,
+        )
+        link = PlcLink(bridge, adapters, poll_s=cfg.poll_s, stale_after_s=cfg.stale_after_s)
+        first_errors: dict[str, str] = {}
+        for name, adapter in adapters.items():
+            try:
+                adapter.connect()
+            except PlcCommError as exc:
+                first_errors[name] = str(exc)
+        self._runner.comm_loss_policy = cfg.on_comm_loss
+        self._runner.attach_bridge(link)
+        link.start()
+        self.link = link
+        self._connected_revision = self._mappings.revision
+        return first_errors
+
+    def disconnect(self) -> None:
+        link, self.link = self.link, None
+        self._connected_revision = None
+        if link is not None:
+            link.stop()
+        self._runner.attach_bridge(None)
+
+    def shutdown(self) -> None:
+        self.disconnect()
+
+    def set_write_enabled(self, enabled: bool) -> None:
+        if self.link is None:
+            raise PlcManagerError(409, "plc_not_connected", "No hay conexión con el PLC")
+        if self.link.write_enabled == enabled:
+            return
+        self.link.set_write_enabled(enabled)
+        text = "habilitada" if enabled else "deshabilitada"
+        self._runner.events.append(SimEvent("plc_write_enabled", "plc", f"Escritura al PLC {text}"))
+
+    # ------------------------------------------------------------------ estado
+    def status(self) -> dict[str, Any]:
+        link = self.link
+        return {
+            "connected": link is not None,
+            "write_enabled": link is not None and link.write_enabled,
+            "link": None if link is None else asdict(link.status()),
+            "mapping_changed": link is not None
+            and self._connected_revision != self._mappings.revision,
+            "libraries": libraries_available(),
+            "config": self._configs.get().model_dump(mode="json"),
+        }

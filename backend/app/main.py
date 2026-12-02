@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -6,16 +7,18 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app import __version__
-from app.api import catalog, health, mapping, plant, simulation
+from app.api import catalog, health, mapping, plant, plc, simulation
 from app.config import get_settings
 from app.errors import register_error_handlers
+from app.plc.manager import PlcManager
 from app.sim.runner import SimulationRunner
-from app.store import MappingStore, PlantStore, TemplateStore
+from app.store import MappingStore, PlantStore, PlcConfigStore, TemplateStore
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     yield
+    await asyncio.to_thread(app.state.plc.shutdown)  # corta el enlace con el PLC
     await app.state.runner.shutdown()  # detiene el bucle de simulación al apagar
 
 
@@ -26,6 +29,13 @@ def create_app() -> FastAPI:
     app.state.plant_store = PlantStore(settings.data_dir)
     app.state.template_store = TemplateStore(settings.data_dir)
     app.state.mapping_store = MappingStore(settings.data_dir)
+    app.state.plc_config_store = PlcConfigStore(settings.data_dir)
+    app.state.plc = PlcManager(
+        app.state.runner,
+        app.state.mapping_store,
+        app.state.plant_store,
+        app.state.plc_config_store,
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -37,6 +47,7 @@ def create_app() -> FastAPI:
     app.include_router(plant.router, prefix="/api/v1")
     app.include_router(catalog.router, prefix="/api/v1")
     app.include_router(mapping.router, prefix="/api/v1")
+    app.include_router(plc.router, prefix="/api/v1")
     app.include_router(simulation.router, prefix="/api/v1")
     if settings.static_dir is not None and (settings.static_dir / "index.html").is_file():
         # al final: las rutas de la API tienen prioridad sobre los ficheros estáticos

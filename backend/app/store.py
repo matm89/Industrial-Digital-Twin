@@ -19,11 +19,13 @@ from app.mapping.models import MappingSet
 from app.persistence import (
     MAPPING_FILE,
     PLANT_FILE,
+    PLC_FILE,
     TEMPLATES_FILE,
     PersistenceError,
     read_json,
     write_json_atomic,
 )
+from app.plc.config import PlcConfig
 
 
 class PlantStore:
@@ -177,4 +179,26 @@ class MappingStore:
                 self._path,
                 {"revision": self._revision, "mapping": self._mapping.model_dump(mode="json")},
             )
+        return self.get()
+
+
+class PlcConfigStore:
+    """Configuración de la conexión con el PLC (``plc.json``), sin secretos."""
+
+    def __init__(self, data_dir: Path | None = None) -> None:
+        self._path = None if data_dir is None else data_dir / PLC_FILE
+        self._config = PlcConfig()
+        if self._path is not None and (raw := read_json(self._path)) is not None:
+            try:
+                self._config = PlcConfig.model_validate(raw)
+            except ValidationError as exc:
+                raise PersistenceError(f"{self._path} no es válido: {exc}") from exc
+
+    def get(self) -> PlcConfig:
+        return self._config.model_copy(deep=True)
+
+    def replace(self, config: PlcConfig) -> PlcConfig:
+        self._config = config.model_copy(deep=True)
+        if self._path is not None:
+            write_json_atomic(self._path, self._config.model_dump(mode="json"))
         return self.get()

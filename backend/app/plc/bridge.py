@@ -1,4 +1,4 @@
-"""Puente entre el gemelo y la memoria del PLC según el mapping (transporte ``s7``).
+"""Puente entre el gemelo y el PLC según el mapping (transportes ``s7`` y ``opcua``).
 
 - ``read_commands``: lee las órdenes del PLC (``plc_to_twin``) y las convierte a SI para el motor.
 - ``write_feedback``: escribe las medidas del gemelo (``twin_to_plc``) en la memoria del PLC.
@@ -7,6 +7,11 @@ Política de escritura (CLAUDE.md: sin escrituras al PLC por defecto): escribir 
 permisos: ``write_enabled`` en el puente (desactivado por defecto) y ``access="write_allowed"``
 en el mapping de cada señal. Nunca se reutiliza una medida antigua: una medida mala escribe
 ``bad_raw`` si el mapping lo define y, si no, no escribe nada.
+
+``s7`` accede a marcas/DB por bytes (``PlcMemory``) y ``opcua`` por NodeId (``NodeAccess``).
+Un fallo de comunicación (``PlcCommError``) corta ese transporte durante el resto de la pasada,
+para no esperar un timeout por señal; los errores de una señal (dirección, tipo) no afectan a
+las demás.
 """
 
 import math
@@ -16,6 +21,7 @@ from dataclasses import dataclass, field
 from app.domain.signals import Signal
 from app.mapping.codec import (
     CodecError,
+    coerce_raw,
     decode,
     encode,
     get_bit,
@@ -25,7 +31,7 @@ from app.mapping.codec import (
 )
 from app.mapping.models import MappingSet, SignalMapping
 from app.mapping.validate import validate_mapping
-from app.plc.memory import PlcMemory, PlcMemoryError
+from app.plc.memory import NodeAccess, PlcCommError, PlcMemory, PlcMemoryError
 
 Value = bool | float
 
@@ -41,6 +47,7 @@ class BridgeIssue:
 class ReadResult:
     values: dict[str, Value] = field(default_factory=dict)
     issues: list[BridgeIssue] = field(default_factory=list)
+    comm_lost: set[str] = field(default_factory=set)  # transportes sin comunicación
 
 
 @dataclass
@@ -48,6 +55,7 @@ class WriteResult:
     written: list[str] = field(default_factory=list)
     skipped: list[BridgeIssue] = field(default_factory=list)
     issues: list[BridgeIssue] = field(default_factory=list)
+    comm_lost: set[str] = field(default_factory=set)
 
 
 class MappingBridge:
@@ -55,8 +63,9 @@ class MappingBridge:
         self,
         mapping: MappingSet,
         signals: list[Signal],
-        memory: PlcMemory,
+        memory: PlcMemory | None = None,
         *,
+        nodes: NodeAccess | None = None,
         write_enabled: bool = False,
     ) -> None:
         report = validate_mapping(mapping, signals)
@@ -64,17 +73,36 @@ class MappingBridge:
             codes = sorted({i.code for i in report.issues if i.severity == "error"})
             raise ValueError(f"El mapping no es válido: {', '.join(codes)}")
         self._memory = memory
+        self._nodes = nodes
         self.write_enabled = write_enabled
-        s7 = [m for m in mapping.mappings if m.enabled and m.transport == "s7"]
-        self._reads = [m for m in s7 if m.direction == "plc_to_twin"]
-        self._writes = [m for m in s7 if m.direction == "twin_to_plc"]
+        active = [m for m in mapping.mappings if m.enabled]
+        self._reads = [m for m in active if m.direction == "plc_to_twin"]
+        self._writes = [m for m in active if m.direction == "twin_to_plc"]
+        self.transports: frozenset[str] = frozenset(m.transport for m in active)
+
+    def _available(self, transport: str) -> bool:
+        return (self._memory if transport == "s7" else self._nodes) is not None
 
     # ------------------------------------------------------------------ PLC → gemelo
     def read_commands(self) -> ReadResult:
         result = ReadResult()
+        dead: set[str] = set()
         for m in self._reads:
+            if m.transport in dead:
+                continue
+            if not self._available(m.transport):
+                dead.add(m.transport)
+                result.issues.append(
+                    BridgeIssue(m.transport, "transport_unavailable", "transporte sin conexión")
+                )
+                continue
             try:
                 value, clipped = self._read_one(m)
+            except PlcCommError as exc:
+                dead.add(m.transport)
+                result.comm_lost.add(m.transport)
+                result.issues.append(BridgeIssue(m.signal_id, "comm_lost", str(exc)))
+                continue
             except (CodecError, PlcMemoryError) as exc:
                 result.issues.append(BridgeIssue(m.signal_id, "read_failed", str(exc)))
                 continue
@@ -86,6 +114,9 @@ class MappingBridge:
         return result
 
     def _read_one(self, m: SignalMapping) -> tuple[Value, bool]:
+        if m.transport == "opcua":
+            return self._read_node(m)
+        assert self._memory is not None
         assert m.byte_offset is not None and m.area is not None
         data = self._memory.read(m.area, m.db_number, m.byte_offset, m.size)
         if m.plc_type == "BOOL":
@@ -93,9 +124,28 @@ class MappingBridge:
             return get_bit(data[0], m.bit_offset) != m.invert, False
         return raw_to_si(m.scaling, decode(m.plc_type, data))
 
+    def _read_node(self, m: SignalMapping) -> tuple[Value, bool]:
+        assert self._nodes is not None and m.node_id is not None
+        raw = self._nodes.read(m.node_id)
+        if m.plc_type == "BOOL":
+            if isinstance(raw, bool):
+                state = raw
+            elif isinstance(raw, int) and raw in (0, 1):
+                state = bool(raw)
+            else:
+                raise CodecError(f"el nodo no es booleano: {raw!r}")
+            return state != m.invert, False
+        if isinstance(raw, bool):
+            raise CodecError(f"el nodo es booleano y el mapping es {m.plc_type}")
+        number = float(raw)
+        if not math.isfinite(number):
+            raise CodecError("valor no finito leído del nodo")
+        return raw_to_si(m.scaling, number)
+
     # ------------------------------------------------------------------ gemelo → PLC
     def write_feedback(self, values: Mapping[str, Value | None]) -> WriteResult:
         result = WriteResult()
+        dead: set[str] = set()
         for m in self._writes:
             if not self.write_enabled:
                 result.skipped.append(BridgeIssue(m.signal_id, "writes_disabled", ""))
@@ -106,18 +156,33 @@ class MappingBridge:
             if m.signal_id not in values:
                 result.skipped.append(BridgeIssue(m.signal_id, "no_value", ""))
                 continue
+            if m.transport in dead:
+                continue
+            if not self._available(m.transport):
+                dead.add(m.transport)
+                result.issues.append(
+                    BridgeIssue(m.transport, "transport_unavailable", "transporte sin conexión")
+                )
+                continue
             value = values[m.signal_id]
             try:
                 if self._write_one(m, value):
                     result.written.append(m.signal_id)
                 else:
                     result.skipped.append(BridgeIssue(m.signal_id, "bad_quality", ""))
+            except PlcCommError as exc:
+                dead.add(m.transport)
+                result.comm_lost.add(m.transport)
+                result.issues.append(BridgeIssue(m.signal_id, "comm_lost", str(exc)))
             except (CodecError, PlcMemoryError) as exc:
                 result.issues.append(BridgeIssue(m.signal_id, "write_failed", str(exc)))
         return result
 
     def _write_one(self, m: SignalMapping, value: Value | None) -> bool:
         """True si escribió; False si no había nada fiable que escribir."""
+        if m.transport == "opcua":
+            return self._write_node(m, value)
+        assert self._memory is not None
         assert m.byte_offset is not None and m.area is not None
         if m.plc_type == "BOOL":
             if value is None:
@@ -127,11 +192,28 @@ class MappingBridge:
             new = set_bit(current, m.bit_offset, bool(value) != m.invert)
             self._memory.write(m.area, m.db_number, m.byte_offset, bytes([new]))
             return True
-        if value is None or (isinstance(value, float) and not math.isfinite(value)):
-            if m.bad_raw is None:
-                return False
-            raw = m.bad_raw
-        else:
-            raw, _ = si_to_raw(m.scaling, float(value))
+        raw = self._raw_for_write(m, value)
+        if raw is None:
+            return False
         self._memory.write(m.area, m.db_number, m.byte_offset, encode(m.plc_type, raw))
         return True
+
+    def _write_node(self, m: SignalMapping, value: Value | None) -> bool:
+        assert self._nodes is not None and m.node_id is not None
+        if m.plc_type == "BOOL":
+            if value is None:
+                return False
+            self._nodes.write(m.node_id, "BOOL", bool(value) != m.invert)
+            return True
+        raw = self._raw_for_write(m, value)
+        if raw is None:
+            return False
+        self._nodes.write(m.node_id, m.plc_type, coerce_raw(m.plc_type, raw))
+        return True
+
+    @staticmethod
+    def _raw_for_write(m: SignalMapping, value: Value | None) -> float | None:
+        if value is None or (isinstance(value, float) and not math.isfinite(value)):
+            return m.bad_raw  # None: no hay nada fiable que escribir
+        raw, _ = si_to_raw(m.scaling, float(value))
+        return raw

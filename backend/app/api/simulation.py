@@ -55,6 +55,7 @@ class StatsView(BaseModel):
     realtime_factor: float | None
     last_error: str | None
     plc_issues: list[dict[str, str]]
+    plc_comm_lost: list[str]
 
 
 class StateView(BaseModel):
@@ -81,6 +82,7 @@ def _state(runner: SimulationRunner) -> StateView:
             realtime_factor=None if metrics is None else metrics.realtime_factor,
             last_error=st.last_error,
             plc_issues=[asdict(i) for i in st.plc_issues],
+            plc_comm_lost=st.plc_comm_lost,
         ),
     )
 

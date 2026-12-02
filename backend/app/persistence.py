@@ -14,6 +14,7 @@ from typing import Any
 PLANT_FILE = "plant.json"
 TEMPLATES_FILE = "templates.json"
 MAPPING_FILE = "mapping.json"
+PLC_FILE = "plc.json"
 
 
 class PersistenceError(Exception):

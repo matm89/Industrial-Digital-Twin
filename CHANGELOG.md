@@ -5,10 +5,30 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 ## [Sin publicar]
 
 ### Pendiente
-- Adaptador S7comm real (python-snap7) a marcas/DB y adaptador OPC UA (OpenPLC como entorno de prueba).
+- Pantalla «Conexión PLC» en el FE; probar contra OpenPLC y un S7-1500 real; OPC UA con certificados
+  y suscripciones.
 - Sensores de operador/conexión y sensores sin equipo desde la UI; importador de P&ID (derivaciones en T).
 - Empaquetado como .exe/Linux (PyInstaller + pywebview): aplazado hasta tener un MVP aceptable
   con BE y FE.
+
+## [0.7.0] - 2026-12-02
+
+### Añadido
+- Adaptador S7comm real (`S7Memory`, python-snap7) para marcas y DB, y adaptador OPC UA real
+  (`OpcUaNodes`, asyncua) por NodeId. Librerías opcionales: extras `[s7]` y `[opcua]`.
+- Puente multi-transporte: cada señal va por su transporte; un fallo de enlace corta ese
+  transporte en la pasada (sin un timeout por señal) y los errores de señal no afectan al resto.
+- `PlcLink`: sondeo del PLC en su propio hilo; el runner no espera a la red. Lecturas caducadas
+  (`stale_after_s`) cuentan como pérdida de comunicación.
+- Política `on_comm_loss` (`hold` o `safe_state`) y eventos `plc_comm_lost`/`plc_comm_restored`.
+- API `/api/v1/plc`: configuración persistida (`plc.json`, sin secretos), conectar/desconectar,
+  estado y permiso de escritura de sesión (no persistente, vetado en cada conexión).
+- Reconexión con espera (`reconnect_s`) y cuatro barreras de escritura (mapping, sesión, puente,
+  adaptador).
+- Doc 22 y 54 tests nuevos (de punta a punta con servidores S7 y OPC UA reales).
+
+### Cambiado
+- `MappingBridge` acepta `nodes=` además de `memory=`; el runner acepta cualquier `PlcPort`.
 
 ## [0.6.0] - 2026-12-02
 

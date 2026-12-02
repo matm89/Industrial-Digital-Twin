@@ -1,0 +1,117 @@
+# 22 · Conectividad real con el PLC (S7comm y OPC UA)
+
+Estado: **v0.7.0**. Sustituye a la memoria simulada del doc 19 por adaptadores reales y añade la
+conexión controlada desde la API. El FE todavía no tiene pantalla de conexión (pendiente).
+
+## Qué hay
+
+| Pieza | Fichero | Función |
+|---|---|---|
+| Puente multi-transporte | `app/plc/bridge.py` | Despacha cada señal por su transporte (`s7` por bytes, `opcua` por NodeId) con la misma política de escritura y el mismo escalado |
+| Adaptador S7comm | `app/plc/s7_adapter.py` | `S7Memory` (python-snap7): marcas `M` y bloques `DB` |
+| Adaptador OPC UA | `app/plc/opcua_adapter.py` | `OpcUaNodes` (asyncua, API síncrona): lectura/escritura tipada por NodeId |
+| Base de adaptadores | `app/plc/adapter_base.py` | Conexión perezosa, reconexión con espera, escritura vetada, cerrojo |
+| Enlace en hilo | `app/plc/link.py` | `PlcLink`: sondeo en su hilo; el runner solo toca memoria local |
+| Configuración | `app/plc/config.py` | `PlcConfig` persistida en `plc.json` (sin secretos) |
+| Gestor | `app/plc/manager.py` | Une configuración + mapping + planta + runner |
+| API | `app/api/plc.py` | `/api/v1/plc` |
+
+Las librerías son **opcionales**: `pip install "industrial-twin-backend[s7]"` y/o `[opcua]`
+(`[dev]` incluye ambas). Sin ellas el backend arranca igual; solo falla al conectar ese transporte
+con `adapter_unavailable` y la orden de instalación.
+
+## Seguridad (CLAUDE.md: sin escrituras al PLC por defecto)
+
+La escritura al PLC pasa por **cuatro** barreras, todas necesarias:
+
+1. `access = write_allowed` en el mapping de esa señal.
+2. `PUT /plc/write-enabled {"enabled": true}` en la sesión: **no se persiste** y se pone en falso en
+   cada conexión y desconexión. Se registra el evento `plc_write_enabled`.
+3. `write_enabled` del puente (se mueve junto con la anterior).
+4. `allow_writes` del adaptador (segunda barrera: aunque algo llamase a `write` directamente, un
+   adaptador sin permiso lo rechaza).
+
+Además: una medida mala nunca reutiliza el valor anterior (escribe `bad_raw` o no escribe), y la
+contraseña de OPC UA no está en ningún fichero: `password_env` es el *nombre* de una variable de
+entorno.
+
+## Enlace en hilo y pérdida de comunicación
+
+- El simulador **no espera a la red**: `PlcLink` sondea con `poll_s` en su hilo; `read_commands()`
+  devuelve la última lectura completa y `write_feedback()` deja las medidas en un buzón (gana la
+  última). Probado con un PLC lentísimo: el lado del runner responde en <100 ms.
+- Un fallo de enlace (`PlcCommError`) corta ese transporte durante el resto de la pasada (no se
+  espera un timeout por señal); un fallo de dirección o de nodo solo afecta a esa señal.
+- Una lectura más vieja que `stale_after_s` cuenta como pérdida: nunca se sirven órdenes viejas
+  como actuales.
+- Reconexión: la primera tras una caída es inmediata; si falla, se espera `reconnect_s` entre
+  intentos (sin tocar la red mientras tanto).
+- Política `on_comm_loss` (configurable):
+  - `hold` (por defecto): el twin mantiene las últimas órdenes; el PLC real sigue mandando.
+  - `safe_state`: se trata como pérdida de alimentación de actuadores (válvulas a fallo seguro,
+    motores y compresores paran de golpe y **no rearrancan solos** al volver: hay que soltar y
+    volver a dar la marcha). Desconectar durante una pérdida restaura la alimentación.
+- Eventos: `plc_comm_lost` / `plc_comm_restored` (una vez por transición y transporte);
+  `stats.plc_comm_lost` en `/simulation`.
+
+## API `/api/v1/plc`
+
+| Método y ruta | Función |
+|---|---|
+| `GET /plc` | Estado: conectado, escritura, estado del enlace por transporte, `mapping_changed`, librerías |
+| `GET /plc/config`, `PUT /plc/config` | Configuración (el `PUT` exige estar desconectado: `plc_connected`) |
+| `POST /plc/connect` | Conecta; devuelve `first_connection_errors` por transporte |
+| `POST /plc/disconnect` | Desconecta y veta la escritura |
+| `PUT /plc/write-enabled` | Permite o veta escribir en esta sesión |
+
+Códigos de error de conexión: `plc_already_connected` (409), `plc_not_connected` (409),
+`mapping_invalid`, `no_mapping`, `transport_not_configured`, `adapter_unavailable`,
+`missing_credentials` (422).
+
+Un fallo en la **primera** conexión (host caído) no aborta: el enlace queda acoplado y reintenta; el
+estado muestra `last_error` y `comm_lost`. Los errores de configuración sí abortan. Si cambias el
+mapping estando conectado, `mapping_changed` avisa de que hay que reconectar para aplicarlo.
+
+### Configuración (`plc.json`)
+
+```json
+{
+  "s7":    {"host": "192.168.0.10", "rack": 0, "slot": 1, "port": 102},
+  "opcua": {"url": "opc.tcp://192.168.0.10:4840", "username": "twin", "password_env": "ITWIN_OPCUA_PW"},
+  "timeout_s": 2.0, "reconnect_s": 2.0, "poll_s": 0.05, "stale_after_s": 1.0,
+  "on_comm_loss": "hold"
+}
+```
+
+Los valores de `rack`, `slot` y puertos son de ejemplo: **los define el usuario**.
+
+## Requisitos del lado del PLC (a comprobar en TIA Portal)
+
+Habituales para S7comm con un S7-1200/1500; no se han podido verificar con hardware real:
+
+- Permitir el acceso PUT/GET de un interlocutor remoto en la protección de la CPU.
+- Los DB a los que se accede, sin «acceso optimizado al bloque».
+- Marcas (`M`) y DB direccionados por byte como en el mapping.
+- OPC UA: servidor habilitado en la CPU y NodeId de cada variable en el mapping (`ns=…;s=…`).
+
+## Qué se ha verificado y qué no
+
+Verificado automáticamente (suite completa, ruff y mypy limpios):
+
+- Adaptador S7 contra el servidor S7 de software de python-snap7: lectura y escritura de marcas y
+  DB, errores de rango sin romper el enlace, escritura vetada, reconexión con espera.
+- Adaptador OPC UA contra un servidor asyncua local: tipos bool/int/float/double, nodo inexistente,
+  nodo de solo lectura, servidor que desaparece sin colgarse, escritura con el tipo real del nodo.
+- API y gestor con adaptadores simulados; y **de punta a punta con ambos servidores reales a la
+  vez** (órdenes por S7comm, realimentación por OPC UA).
+
+**No verificado**: S7-1500 real, OpenPLC (S7comm u OPC UA), seguridad OPC UA con cifrado y
+certificados (hoy: sin cifrado, usuario/contraseña opcionales), suscripciones OPC UA (se sondea).
+
+## Pendiente
+
+- Pantalla «Conexión PLC» en el FE (configuración, conectar/desconectar, estado, interruptor de
+  escritura con confirmación).
+- Probar contra OpenPLC y contra el S7-1500 real; ajustar tiempos con medidas.
+- OPC UA con política de seguridad (certificados) y suscripciones en lugar de sondeo.
+- Aplicar un cambio de mapping sin reconectar (hoy: reconectar).

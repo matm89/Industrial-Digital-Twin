@@ -13,9 +13,11 @@ import time
 from collections import deque
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from typing import Literal
 
 from app.domain.plant import Plant
-from app.plc.bridge import BridgeIssue, MappingBridge
+from app.plc.bridge import BridgeIssue
+from app.plc.link import PlcPort
 from app.sim.engine import (
     Inputs,
     SimEvent,
@@ -55,6 +57,7 @@ class RunnerStats:
     last_metrics: StepMetrics | None = None
     last_error: str | None = None
     plc_issues: list[BridgeIssue] = field(default_factory=list)
+    plc_comm_lost: list[str] = field(default_factory=list)  # transportes sin comunicación
 
 
 class SimulationRunner:
@@ -72,18 +75,31 @@ class SimulationRunner:
         self._sleep = sleep
         self._task: asyncio.Task[None] | None = None
         self._manual: dict[str, bool | float] = {}
-        self._bridge: MappingBridge | None = None
+        self._bridge: PlcPort | None = None
+        self._comm_lost: set[str] = set()
+        # qué hace el twin cuando se pierde la comunicación con el PLC:
+        #   hold: mantiene las últimas órdenes (el PLC sigue mandando en la planta real)
+        #   safe_state: como pérdida de alimentación de actuadores (válvulas a fallo seguro,
+        #               motores y compresores paran de golpe y no rearrancan solos)
+        self.comm_loss_policy: Literal["hold", "safe_state"] = "hold"
         self.stats = RunnerStats()
         self.last: StepResult | None = None
         self.events: deque[SimEvent] = deque(maxlen=MAX_EVENTS)
 
     # ------------------------------------------------------------------ control
     @property
-    def bridge(self) -> MappingBridge | None:
+    def bridge(self) -> PlcPort | None:
         return self._bridge
 
-    def attach_bridge(self, bridge: MappingBridge | None) -> None:
+    def attach_bridge(self, bridge: PlcPort | None) -> None:
+        if self._comm_lost and self.comm_loss_policy == "safe_state":
+            try:  # no dejar los actuadores bloqueados al desacoplar con una pérdida activa
+                self.engine.set_actuator_supply(True)
+            except SimulationError:
+                pass  # sin modelo cargado no hay nada que restaurar
         self._bridge = bridge
+        self._comm_lost = set()
+        self.stats.plc_comm_lost = []
 
     def load(self, plant: Plant) -> None:
         if self.is_running_loop:
@@ -96,6 +112,7 @@ class SimulationRunner:
         self.last = None
         self.events.clear()
         self._manual.clear()
+        self._comm_lost = set()
 
     def set_config(self, config: RunnerConfig) -> None:
         self.config = config
@@ -163,6 +180,7 @@ class SimulationRunner:
             read = self._bridge.read_commands()
             inputs.update(read.values)  # el PLC manda sobre lo manual en lo mapeado
             self.stats.plc_issues = list(read.issues)
+            self._track_comm(read.comm_lost)
         try:
             result = self.engine.step(dt_s, inputs)
         except SimulationError as exc:
@@ -177,6 +195,27 @@ class SimulationRunner:
             written = self._bridge.write_feedback(result.signals)
             self.stats.plc_issues += written.issues
         return result
+
+    def _track_comm(self, lost: set[str]) -> None:
+        """Eventos al perder/recuperar la comunicación y, si se pidió, paso a estado seguro."""
+        previous = self._comm_lost
+        self.stats.plc_comm_lost = sorted(lost)
+        if lost == previous:
+            return
+        for name in sorted(lost - previous):
+            self.events.append(
+                SimEvent("plc_comm_lost", "plc", f"Se perdió la comunicación con el PLC ({name})")
+            )
+        for name in sorted(previous - lost):
+            self.events.append(
+                SimEvent("plc_comm_restored", "plc", f"Comunicación con el PLC recuperada ({name})")
+            )
+        if self.comm_loss_policy == "safe_state":
+            if lost and not previous:
+                self.engine.set_actuator_supply(False)
+            elif previous and not lost:
+                self.engine.set_actuator_supply(True)
+        self._comm_lost = set(lost)
 
     async def _loop(self) -> None:
         tick = self.config.tick_s
