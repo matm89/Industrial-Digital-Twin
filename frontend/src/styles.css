@@ -138,3 +138,5 @@ table.grid td.mono, .mono { font-family: Consolas, "Courier New", monospace; fon
 .toggle { cursor: pointer; border: 1px solid var(--line); background: #fff; padding: 1px 10px; font: inherit; font-size: 10.5px; border-radius: 10px; }
 .toggle.on { background: var(--ok); border-color: var(--ok); color: #fff; }
 @media (max-width: 1100px) { .head-grid { grid-template-columns: repeat(3, 1fr); } .cols { grid-template-columns: 1fr; } }
+.modal .body { max-height: 70vh; overflow: auto; }
+.icon-del { border: 0; background: none; color: var(--bad); cursor: pointer; font-size: 13px; }

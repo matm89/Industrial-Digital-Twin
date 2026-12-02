@@ -93,6 +93,18 @@ export interface SignalMapping {
   byte_offset?: number | null;
   bit_offset?: number | null;
   node_id?: string | null;
+  scaling?: Scaling | null;
+  invert?: boolean;
+  bad_raw?: number | null;
+  plc_tag?: string | null;
+}
+
+export interface Scaling {
+  si_min: number;
+  si_max: number;
+  raw_min: number;
+  raw_max: number;
+  clamp: boolean;
 }
 
 export interface MappingView {

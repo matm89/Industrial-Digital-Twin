@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, describeError } from "../api";
 import { Empty, Filter, HeadField, Message, SearchIcon, StateIcon } from "../components";
+import { MappingEditor } from "../MappingEditor";
 import type { Issue, MappingView, Signal, SignalMapping } from "../types";
 
 const WIDTH: Record<string, string> = {
@@ -25,15 +26,23 @@ export function MappingPage() {
   const [onlyUnmapped, setOnlyUnmapped] = useState(false);
   const [applied, setApplied] = useState({ text: "", unmapped: false });
 
-  useEffect(() => {
-    Promise.all([api.mapping(), api.signals(), api.mappingValidation()])
-      .then(([m, s, v]) => {
-        setView(m);
-        setSignals(s);
-        setIssues(v.issues);
-      })
-      .catch((e) => setError(describeError(e)));
+  const [editing, setEditing] = useState<Signal | null>(null);
+
+  const reload = useCallback(async () => {
+    try {
+      const [m, s, v] = await Promise.all([api.mapping(), api.signals(), api.mappingValidation()]);
+      setView(m);
+      setSignals(s);
+      setIssues(v.issues);
+      setError(null);
+    } catch (e) {
+      setError(describeError(e));
+    }
   }, []);
+
+  useEffect(() => {
+    void reload();
+  }, [reload]);
 
   const byId = useMemo(
     () => new Map((view?.mapping.mappings ?? []).map((m) => [m.signal_id, m])),
@@ -70,7 +79,7 @@ export function MappingPage() {
               <input type="checkbox" checked={onlyUnmapped} onChange={(e) => setOnlyUnmapped(e.target.checked)} /> Solo sin mapear
             </label>
             <button className="btn" onClick={() => setApplied({ text, unmapped: onlyUnmapped })}><SearchIcon /> Buscar</button>
-            <span className="info">Edición: por la API (<span className="mono">PUT /api/v1/mapping</span>); editor visual, próximamente.</span>
+            <span className="info">Haz clic en una señal para editar su mapping.</span>
           </div>
           <div className="grid-wrap">
             <table className="grid">
@@ -81,7 +90,7 @@ export function MappingPage() {
                 {rows.map((s, i) => {
                   const m = byId.get(s.id);
                   return (
-                    <tr key={s.id}>
+                    <tr key={s.id} className="click" onClick={() => setEditing(s)}>
                       <td className="num">{i + 1}</td>
                       <td className="mono">{s.id}</td>
                       <td className="c"><span className={`chip ${s.direction === "command" ? "cmd" : "fb"}`}>{s.direction === "command" ? "PLC → gemelo" : "gemelo → PLC"}</span></td>
@@ -100,6 +109,18 @@ export function MappingPage() {
           </div>
         </div>
       </section>
+      {editing && (
+        <MappingEditor
+          key={editing.id}
+          signal={editing}
+          current={byId.get(editing.id)}
+          onClose={() => setEditing(null)}
+          onSaved={async () => {
+            setEditing(null);
+            await reload();
+          }}
+        />
+      )}
     </div>
   );
 }

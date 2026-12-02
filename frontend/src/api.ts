@@ -1,6 +1,8 @@
 import type {
   ComponentType,
+  Connection,
   MappingView,
+  SignalMapping,
   Plant,
   Signal,
   SimEvent,
@@ -52,7 +54,13 @@ export const api = {
       ...(name ? { name } : {}),
     }),
   deleteComponent: (id: string) => request<void>("DELETE", `/plant/components/${id}`),
+  addConnection: (c: Connection) => request<Connection>("POST", "/plant/connections", c),
+  deleteConnection: (id: string) => request<void>("DELETE", `/plant/connections/${id}`),
   mapping: () => request<MappingView>("GET", "/mapping"),
+  saveMapping: (m: SignalMapping) =>
+    request<MappingView>("PUT", `/mapping/signals/${encodeURIComponent(m.signal_id)}`, m),
+  deleteMapping: (signalId: string) =>
+    request<void>("DELETE", `/mapping/signals/${encodeURIComponent(signalId)}`),
   mappingValidation: () => request<ValidationReport>("GET", "/mapping/validate"),
   sim: () => request<SimState>("GET", "/simulation"),
   simAction: (action: "load" | "start" | "pause" | "resume" | "reset" | "step") =>

@@ -30,9 +30,20 @@ usuario. Alternativa si se quiere un binario más pequeño: Tauri con el backend
 Pasos: spec de PyInstaller, selección de puerto, cierre limpio (el runner ya se detiene al apagar),
 build en Windows y Linux (PyInstaller no compila de uno a otro).
 
+## Editor de mapping y conexiones (0.5.0)
+
+- **Mapping PLC**: clic en una señal abre el editor (transporte S7comm/OPC UA, tipo PLC, área M/DB,
+  byte/bit, NodeId, tag, inversión, escalado SI↔crudo con saturación, crudo si medida mala,
+  escritura autorizada, activo). Guardar usa `PUT /mapping/signals/{id}` y «Quitar» el `DELETE`;
+  los errores del servidor (solapes, tipos, escalado) se muestran en el diálogo y no se guarda nada.
+  El escalado es obligatorio para tipos enteros y opcional para REAL.
+- **Conexiones**: pestaña Conexiones con «+ Nueva conexión» (sentido, puerto propio, otro equipo,
+  su puerto, id sugerido) y borrado por fila. El servidor valida sentido, fluido y puertos ocupados.
+- Verificado con Playwright (editar, solape rechazado, quitar, crear y borrar conexión; sin errores
+  de consola).
+
 ## Pendiente
 
-- Editor visual del mapping (hoy solo lectura; edición por API).
-- Edición de componentes y sensores, y creación de conexiones desde la interfaz.
+- Edición de parámetros de componentes y alta/edición de sensores desde la interfaz.
 - Forzados de sensores, curvas y fallos de línea desde la simulación.
 - Tema y rótulos finales; pruebas de interfaz (Playwright).

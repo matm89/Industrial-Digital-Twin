@@ -166,6 +166,7 @@ export function EquipmentPage() {
             types={types}
             tab={tab}
             setTab={setTab}
+            onChanged={reload}
           />
         ) : (
           <Empty>Selecciona un equipo de la lista.</Empty>
@@ -225,9 +226,12 @@ function Detail(props: {
   types: ComponentType[];
   tab: DetailTab;
   setTab: (t: DetailTab) => void;
+  onChanged: () => void | Promise<void>;
 }) {
   const { component: c, plant, signals, issues } = props;
   const [filter, setFilter] = useState("");
+  const [linking, setLinking] = useState(false);
+  const [linkError, setLinkError] = useState<string | null>(null);
   const state = stateOf(c.id, issues);
   const ports = props.types.find((t) => t.kind === c.kind)?.ports ?? [];
   const mine = signals.filter((s) => s.owner_id === c.id || s.id.startsWith(`${c.id}.`));
@@ -339,25 +343,152 @@ function Detail(props: {
           </div>
         )}
         {props.tab === "connections" && (
-          <div className="grid-wrap">
-            <table className="grid">
-              <thead><tr><th className="num" /><th>ID</th><th>Origen</th><th>Destino</th></tr></thead>
-              <tbody>
-                {conns.map((k, i) => (
-                  <tr key={k.id}>
-                    <td className="num">{i + 1}</td>
-                    <td className="mono">{k.id}</td>
-                    <td className="mono">{k.source}</td>
-                    <td className="mono">{k.target}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {conns.length === 0 && <Empty>Sin conexiones.</Empty>}
-          </div>
+          <>
+            <div className="toolbar">
+              <button className="btn" onClick={() => setLinking(true)} disabled={ports.length === 0}>
+                + Nueva conexión
+              </button>
+              {ports.length === 0 && <span className="info">Este equipo no tiene puertos de fluido.</span>}
+            </div>
+            {linkError && <Message kind="err">{linkError}</Message>}
+            <div className="grid-wrap">
+              <table className="grid">
+                <thead><tr><th className="num" /><th>ID</th><th>Origen</th><th>Destino</th><th /></tr></thead>
+                <tbody>
+                  {conns.map((k, i) => (
+                    <tr key={k.id}>
+                      <td className="num">{i + 1}</td>
+                      <td className="mono">{k.id}</td>
+                      <td className="mono">{k.source}</td>
+                      <td className="mono">{k.target}</td>
+                      <td className="c">
+                        <button
+                          className="icon-del"
+                          title="Eliminar conexión"
+                          onClick={async () => {
+                            try {
+                              await api.deleteConnection(k.id);
+                              setLinkError(null);
+                              await props.onChanged();
+                            } catch (e) {
+                              setLinkError(describeError(e));
+                            }
+                          }}
+                        >
+                          ✖
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {conns.length === 0 && <Empty>Sin conexiones.</Empty>}
+            </div>
+          </>
         )}
       </div>
+      {linking && (
+        <ConnectionDialog
+          component={c}
+          plant={plant}
+          types={props.types}
+          onClose={() => setLinking(false)}
+          onDone={async () => {
+            setLinking(false);
+            setLinkError(null);
+            await props.onChanged();
+          }}
+        />
+      )}
     </>
+  );
+}
+
+function ConnectionDialog(props: {
+  component: Component;
+  plant: Plant;
+  types: ComponentType[];
+  onClose: () => void;
+  onDone: () => void | Promise<void>;
+}) {
+  const portsOf = (id: string) =>
+    props.types.find((t) => t.kind === props.plant.components.find((x) => x.id === id)?.kind)?.ports ?? [];
+  const candidates = props.plant.components.filter(
+    (x) => x.id !== props.component.id && portsOf(x.id).length > 0,
+  );
+  const mine = portsOf(props.component.id);
+  const [outgoing, setOutgoing] = useState(true);
+  const [other, setOther] = useState(candidates[0]?.id ?? "");
+  const [myPort, setMyPort] = useState(outgoing ? "outlet" : "inlet");
+  const [otherPort, setOtherPort] = useState("inlet");
+  const taken = new Set(props.plant.connections.map((k) => k.id));
+  let n = props.plant.connections.length + 1;
+  while (taken.has(`k${n}`)) n += 1;
+  const [id, setId] = useState(`k${n}`);
+  const [error, setError] = useState<string | null>(null);
+
+  function direction(next: boolean) {
+    setOutgoing(next);
+    setMyPort(next ? "outlet" : "inlet");
+    setOtherPort(next ? "inlet" : "outlet");
+  }
+
+  async function submit() {
+    const mineRef = `${props.component.id}.${myPort}`;
+    const otherRef = `${other}.${otherPort}`;
+    try {
+      await api.addConnection({
+        id: id.trim(),
+        source: outgoing ? mineRef : otherRef,
+        target: outgoing ? otherRef : mineRef,
+      });
+      await props.onDone();
+    } catch (e) {
+      setError(describeError(e));
+    }
+  }
+
+  return (
+    <Modal
+      title={`Nueva conexión de ${props.component.name}`}
+      onClose={props.onClose}
+      footer={
+        <>
+          <button className="btn" onClick={props.onClose}>Cancelar</button>
+          <button className="btn primary" disabled={!other || !id.trim()} onClick={() => void submit()}>
+            Conectar
+          </button>
+        </>
+      }
+    >
+      {error && <Message kind="err">{error}</Message>}
+      <Filter label="Sentido">
+        <select value={outgoing ? "out" : "in"} onChange={(e) => direction(e.target.value === "out")}>
+          <option value="out">Sale de este equipo</option>
+          <option value="in">Llega a este equipo</option>
+        </select>
+      </Filter>
+      <Filter label="Puerto propio">
+        <select value={myPort} onChange={(e) => setMyPort(e.target.value)}>
+          {mine.map((p) => <option key={p}>{p}</option>)}
+        </select>
+      </Filter>
+      <Filter label="Otro equipo">
+        <select value={other} onChange={(e) => setOther(e.target.value)}>
+          {candidates.map((x) => <option key={x.id} value={x.id}>{x.name} ({x.id})</option>)}
+        </select>
+      </Filter>
+      <Filter label="Su puerto">
+        <select value={otherPort} onChange={(e) => setOtherPort(e.target.value)}>
+          {(other ? portsOf(other) : []).map((p) => <option key={p}>{p}</option>)}
+        </select>
+      </Filter>
+      <Filter label="ID"><input value={id} onChange={(e) => setId(e.target.value)} /></Filter>
+      <p className="hint">
+        Una válvula o un compresor van entre dos depósitos. El servidor valida sentido, fluido y puertos
+        ocupados.
+      </p>
+    </Modal>
   );
 }
 

@@ -6,8 +6,16 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ### Pendiente
 - Adaptador S7comm real (python-snap7) a marcas/DB y adaptador OPC UA (OpenPLC como entorno de prueba).
-- Empaquetado del FE como .exe/Linux (PyInstaller + pywebview), editor visual del mapping y de
-  componentes/sensores, e importador de P&ID (derivaciones en T).
+- Empaquetado del FE como .exe/Linux (PyInstaller + pywebview), edición de componentes/sensores
+  desde la UI e importador de P&ID (derivaciones en T).
+
+## [0.5.0] - 2026-12-02
+
+### Añadido
+- Editor visual del mapping en el FE: transporte, tipo, dirección M/DB, escalado, inversión,
+  `bad_raw`, acceso de escritura y activación; errores del servidor visibles.
+- Alta y borrado de conexiones desde la pestaña Conexiones.
+- Backend sin cambios.
 
 ## [0.4.0] - 2026-12-02
 

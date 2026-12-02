@@ -1,0 +1,196 @@
+import { useState } from "react";
+import { api, describeError } from "./api";
+import { Filter, Message, Modal } from "./components";
+import type { Scaling, Signal, SignalMapping } from "./types";
+
+const REAL_TYPES = ["REAL", "INT", "UINT", "WORD", "DINT", "UDINT", "DWORD", "BYTE"];
+
+function numberOrNull(text: string): number | null {
+  return text.trim() === "" || !Number.isFinite(Number(text)) ? null : Number(text);
+}
+
+export function MappingEditor(props: {
+  signal: Signal;
+  current?: SignalMapping;
+  onClose: () => void;
+  onSaved: () => void | Promise<void>;
+}) {
+  const { signal, current } = props;
+  const isBool = signal.data_type === "bool";
+  const command = signal.direction === "command";
+  const [transport, setTransport] = useState<"s7" | "opcua">(current?.transport ?? "s7");
+  const [plcType, setPlcType] = useState(current?.plc_type ?? (isBool ? "BOOL" : "REAL"));
+  const [enabled, setEnabled] = useState(current?.enabled ?? true);
+  const [access, setAccess] = useState(current?.access ?? "read_only");
+  const [area, setArea] = useState(current?.area ?? "M");
+  const [db, setDb] = useState(String(current?.db_number ?? ""));
+  const [byte, setByte] = useState(String(current?.byte_offset ?? ""));
+  const [bit, setBit] = useState(String(current?.bit_offset ?? "0"));
+  const [node, setNode] = useState(current?.node_id ?? "");
+  const [tag, setTag] = useState(current?.plc_tag ?? "");
+  const [invert, setInvert] = useState(current?.invert ?? false);
+  const [useScaling, setUseScaling] = useState(Boolean(current?.scaling));
+  const [sc, setSc] = useState({
+    si_min: String(current?.scaling?.si_min ?? ""),
+    si_max: String(current?.scaling?.si_max ?? ""),
+    raw_min: String(current?.scaling?.raw_min ?? ""),
+    raw_max: String(current?.scaling?.raw_max ?? ""),
+    clamp: current?.scaling?.clamp ?? true,
+  });
+  const [badRaw, setBadRaw] = useState(current?.bad_raw == null ? "" : String(current.bad_raw));
+  const [error, setError] = useState<string | null>(null);
+
+  const isReal = !isBool;
+  const scalingRequired = isReal && plcType !== "REAL";
+  const withScaling = isReal && (scalingRequired || useScaling);
+
+  function build(): SignalMapping | string {
+    const base: SignalMapping = {
+      signal_id: signal.id,
+      transport,
+      direction: command ? "plc_to_twin" : "twin_to_plc",
+      plc_type: plcType,
+      enabled,
+      access: command ? "read_only" : access,
+      plc_tag: tag.trim() || null,
+    };
+    if (transport === "opcua") {
+      if (!node.trim()) return "Indica el NodeId";
+      base.node_id = node.trim();
+    } else {
+      const b = numberOrNull(byte);
+      if (b === null) return "Indica el byte (offset)";
+      base.area = area;
+      base.byte_offset = b;
+      if (area === "DB") {
+        const d = numberOrNull(db);
+        if (d === null) return "Indica el número de DB";
+        base.db_number = d;
+      }
+      if (isBool) base.bit_offset = numberOrNull(bit) ?? 0;
+    }
+    if (isBool) base.invert = invert;
+    if (withScaling) {
+      const vals = [sc.si_min, sc.si_max, sc.raw_min, sc.raw_max].map(numberOrNull);
+      if (vals.some((v) => v === null)) return "Completa el escalado (SI y crudo, mínimo y máximo)";
+      const [si_min, si_max, raw_min, raw_max] = vals as number[];
+      const scaling: Scaling = { si_min, si_max, raw_min, raw_max, clamp: sc.clamp };
+      base.scaling = scaling;
+    }
+    if (isReal && badRaw.trim() !== "") {
+      const v = numberOrNull(badRaw);
+      if (v === null) return "El valor crudo de medida mala no es un número";
+      base.bad_raw = v;
+    }
+    return base;
+  }
+
+  async function save() {
+    const built = build();
+    if (typeof built === "string") return setError(built);
+    try {
+      await api.saveMapping(built);
+      await props.onSaved();
+    } catch (e) {
+      setError(describeError(e));
+    }
+  }
+
+  async function remove() {
+    try {
+      await api.deleteMapping(signal.id);
+      await props.onSaved();
+    } catch (e) {
+      setError(describeError(e));
+    }
+  }
+
+  const num = (value: string, set: (v: string) => void, placeholder?: string) => (
+    <input value={value} onChange={(e) => set(e.target.value)} placeholder={placeholder} />
+  );
+
+  return (
+    <Modal
+      title={`Mapping de ${signal.id}`}
+      onClose={props.onClose}
+      footer={
+        <>
+          {current && <button className="btn danger" onClick={() => void remove()}>Quitar</button>}
+          <button className="btn" onClick={props.onClose}>Cancelar</button>
+          <button className="btn primary" onClick={() => void save()}>Guardar</button>
+        </>
+      }
+    >
+      {error && <Message kind="err">{error}</Message>}
+      <p className="hint" style={{ marginTop: 0 }}>
+        {signal.description} · {command ? "El PLC escribe, el gemelo lee" : "El gemelo escribe, el PLC lee"}
+      </p>
+      <Filter label="Transporte">
+        <select value={transport} onChange={(e) => setTransport(e.target.value as "s7" | "opcua")}>
+          <option value="s7">S7comm (marcas / DB)</option>
+          <option value="opcua">OPC UA</option>
+        </select>
+      </Filter>
+      <Filter label="Tipo PLC">
+        <select value={plcType} onChange={(e) => setPlcType(e.target.value)} disabled={isBool}>
+          {(isBool ? ["BOOL"] : REAL_TYPES).map((t) => <option key={t}>{t}</option>)}
+        </select>
+      </Filter>
+      {transport === "s7" ? (
+        <>
+          <Filter label="Área">
+            <select value={area} onChange={(e) => setArea(e.target.value)}>
+              <option value="M">Marcas (M)</option>
+              <option value="DB">Bloque de datos (DB)</option>
+            </select>
+          </Filter>
+          {area === "DB" && <Filter label="Nº de DB">{num(db, setDb)}</Filter>}
+          <Filter label="Byte">{num(byte, setByte, "offset")}</Filter>
+          {isBool && <Filter label="Bit (0–7)">{num(bit, setBit)}</Filter>}
+        </>
+      ) : (
+        <Filter label="NodeId">{num(node, setNode, "ns=3;s=DB.Variable")}</Filter>
+      )}
+      <Filter label="Tag PLC">{num(tag, setTag, "opcional")}</Filter>
+      {isBool && (
+        <label className="hint">
+          <input type="checkbox" checked={invert} onChange={(e) => setInvert(e.target.checked)} /> Polaridad invertida (NC)
+        </label>
+      )}
+      {isReal && !scalingRequired && (
+        <label className="hint">
+          <input type="checkbox" checked={useScaling} onChange={(e) => setUseScaling(e.target.checked)} /> Aplicar escalado
+        </label>
+      )}
+      {withScaling && (
+        <>
+          <Filter label="SI mín.">{num(sc.si_min, (v) => setSc({ ...sc, si_min: v }), signal.unit ?? "")}</Filter>
+          <Filter label="SI máx.">{num(sc.si_max, (v) => setSc({ ...sc, si_max: v }), signal.unit ?? "")}</Filter>
+          <Filter label="Crudo mín.">{num(sc.raw_min, (v) => setSc({ ...sc, raw_min: v }))}</Filter>
+          <Filter label="Crudo máx.">{num(sc.raw_max, (v) => setSc({ ...sc, raw_max: v }))}</Filter>
+          <label className="hint">
+            <input type="checkbox" checked={sc.clamp} onChange={(e) => setSc({ ...sc, clamp: e.target.checked })} /> Saturar al rango
+          </label>
+          <p className="hint">
+            Unidad SI interna de la señal: <b>{signal.unit ?? "—"}</b>. Ejemplo típico de entrada analógica
+            Siemens: crudo 0 … 27648.
+          </p>
+        </>
+      )}
+      {isReal && !command && (
+        <Filter label="Crudo si mala">{num(badRaw, setBadRaw, "vacío = no escribir")}</Filter>
+      )}
+      {!command && (
+        <Filter label="Escritura">
+          <select value={access} onChange={(e) => setAccess(e.target.value)}>
+            <option value="read_only">Solo lectura (no escribe al PLC)</option>
+            <option value="write_allowed">Autorizada (escribe al PLC)</option>
+          </select>
+        </Filter>
+      )}
+      <label className="hint">
+        <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /> Mapping activo
+      </label>
+    </Modal>
+  );
+}

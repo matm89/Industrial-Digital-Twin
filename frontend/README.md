@@ -18,6 +18,6 @@ FastAPI sirve `frontend/dist` en `/` (variable `ITWIN_STATIC_DIR` para otra ruta
 relativas (`base: "./"`), de modo que el mismo build sirve para el empaquetado en .exe/Linux.
 
 ## Pantallas
-- **Equipos**: maestro–detalle (filtros, lista, cabecera, pestañas Señales/Parámetros/Sensores/Conexiones, alta desde plantilla, borrado).
-- **Mapping PLC**: revisión, huella, señales mapeadas y sin mapear (lectura).
+- **Equipos**: maestro–detalle (filtros, lista, cabecera, pestañas Señales/Parámetros/Sensores/Conexiones, alta desde plantilla, borrado, alta/borrado de conexiones).
+- **Mapping PLC**: revisión, huella, señales mapeadas y sin mapear; clic en una señal para editar su mapping.
 - **Simulación**: cargar, iniciar, pausar, reanudar, paso, reiniciar, cadencia/velocidad, órdenes manuales, señales hacia el PLC y eventos (sondeo cada 0,5 s).
