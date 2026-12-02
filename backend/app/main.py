@@ -1,16 +1,27 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
-from app.api import catalog, health, mapping, plant
+from app.api import catalog, health, mapping, plant, simulation
 from app.config import get_settings
 from app.errors import register_error_handlers
+from app.sim.runner import SimulationRunner
 from app.store import MappingStore, PlantStore, TemplateStore
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    yield
+    await app.state.runner.shutdown()  # detiene el bucle de simulación al apagar
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
-    app = FastAPI(title="Industrial Twin API", version=__version__)
+    app = FastAPI(title="Industrial Twin API", version=__version__, lifespan=lifespan)
+    app.state.runner = SimulationRunner()
     app.state.plant_store = PlantStore(settings.data_dir)
     app.state.template_store = TemplateStore(settings.data_dir)
     app.state.mapping_store = MappingStore(settings.data_dir)
@@ -25,6 +36,7 @@ def create_app() -> FastAPI:
     app.include_router(plant.router, prefix="/api/v1")
     app.include_router(catalog.router, prefix="/api/v1")
     app.include_router(mapping.router, prefix="/api/v1")
+    app.include_router(simulation.router, prefix="/api/v1")
     return app
 
 

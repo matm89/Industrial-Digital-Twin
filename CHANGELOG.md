@@ -5,9 +5,18 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 ## [Sin publicar]
 
 ### Pendiente
-- Runner en tiempo real y endpoints de control (start/pause/step/state).
 - Adaptador S7comm real (python-snap7) a marcas/DB y adaptador OPC UA (OpenPLC como entorno de prueba).
 - Frontend ligero (React + Vite) empaquetable como .exe/Linux e importador de P&ID (derivaciones en T).
+
+## [0.3.0] - 2026-12-02
+
+### Añadido
+- Runner en tiempo real (`SimulationRunner`): bucle con cadencia y factor de velocidad, descarte
+  de atrasos, pausa/reanudación, paso manual, entradas manuales validadas, eventos recientes y
+  enganche opcional del puente con el PLC (las órdenes del PLC mandan sobre las manuales).
+- API `/api/v1/simulation`: load, start, pause, resume, reset, step, config, inputs, signals,
+  events y snapshot. Apagado limpio del bucle.
+- Doc 20.
 
 ## [0.2.0] - 2026-12-02
 

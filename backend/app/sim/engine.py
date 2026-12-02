@@ -699,7 +699,9 @@ class SimulationEngine:
         return signals
 
     # ------------------------------------------------------------------ paso
-    def _apply_inputs(self, inputs: Inputs) -> None:
+    def validate_inputs(self, inputs: Inputs) -> tuple[dict[str, bool | float], dict[str, bool]]:
+        """Valida entradas sin aplicarlas: (órdenes, elementos de operador)."""
+        self._require_loaded()
         staged: dict[str, bool | float] = {}
         operator: dict[str, bool] = {}
         for key, value in inputs.items():
@@ -717,6 +719,10 @@ class SimulationEngine:
                 staged[key] = value
             else:
                 raise SimulationError(f"Entrada desconocida: {key}")
+        return staged, operator
+
+    def _apply_inputs(self, inputs: Inputs) -> None:
+        staged, operator = self.validate_inputs(inputs)
         self._state.commands.update(staged)
         for key, pressed in operator.items():
             self._digital_bank.set_input(key, pressed)
