@@ -193,3 +193,35 @@ export interface PlcConnectResult {
   status: PlcStatus;
   first_connection_errors: Record<string, string>;
 }
+
+export interface AnalogForcing {
+  id: string;
+  name: string;
+  tag: string | null;
+  kind: string;
+  target: string | null;
+  unit: string;
+  mode: string;
+  simulated_value: number | null;
+  fault: string;
+  line_fault: string;
+  altered: boolean;
+}
+
+export interface DigitalForcing {
+  id: string;
+  name: string;
+  tag: string | null;
+  kind: string;
+  target: string | null;
+  is_operator: boolean;
+  forced: boolean | null;
+  line_fault: string;
+  altered: boolean;
+}
+
+export interface ForcingsView {
+  analog: AnalogForcing[];
+  digital: DigitalForcing[];
+  altered: number;
+}

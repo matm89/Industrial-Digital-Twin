@@ -8,9 +8,23 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 - **Prueba de laboratorio** (OpenPLC Runtime v4 en Docker, pasarela OPC UA, y S7-1500 real):
   pendiente; falta incorporar `infra/` del laboratorio al repositorio. Documentada en doc 22.
 - Probar contra OpenPLC y un S7-1500 real; OPC UA con certificados y suscripciones.
-- Sensores de operador/conexión y sensores sin equipo desde la UI; importador de P&ID (derivaciones en T).
+- Sensores de operador/conexión y sensores sin equipo desde la UI (los forzados ya están); importador de P&ID (derivaciones en T).
 - Empaquetado como .exe/Linux (PyInstaller + pywebview): aplazado hasta tener un MVP aceptable
   con BE y FE.
+
+## [0.10.0] - 2026-12-02
+
+### Añadido
+- Forzados y fallos de sensores en caliente: `GET /simulation/forcings`,
+  `PUT /simulation/forcings/analog/{id}` (valor forzado, fallo de transmisor congelado, fallo de
+  línea abierta/cortocircuito/intermitente), `PUT /simulation/forcings/digital/{id}` (condición
+  forzada, fallo de línea) y `POST /simulation/forcings/clear`. Cambian solo el estado vivo del
+  motor: no modifican la planta guardada ni el mapping, y `reset` o una nueva carga los descartan.
+  Los endpoints son `async` para aplicarse en el bucle del simulador, nunca a mitad de un paso.
+- Pantalla Simulación: panel «Forzados y fallos de sensores» con lectura actual, forzar/soltar valor,
+  fallos de transmisor y de línea, forzado de sensores digitales, contador de alteraciones activas
+  y «Quitar todos». Lo que ya viene forzado en la planta guardada no cuenta como alteración.
+- 8 tests nuevos (532 → 540).
 
 ## [0.9.0] - 2026-12-02
 

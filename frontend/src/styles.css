@@ -146,3 +146,9 @@ textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--line); b
 .sform { max-width: 640px; }
 .sform .flt { margin-bottom: 4px; }
 .sform .flt label { flex: 0 0 180px; box-sizing: border-box; }
+
+.forcings { grid-column: 1 / -1; }
+.forcings select, .forcings .num-in { font: inherit; font-size: 11px; }
+.forcings tr.altered td { background: #fff7e0; }
+.chip.warn { background: #fff1d6; color: #7a5300; }
+.cols .forcings .grid-wrap { max-height: 320px; }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, describeError } from "../api";
 import { Empty, Message } from "../components";
+import { ForcingsPanel } from "./Forcings";
 import type { Signal, SimEvent, SimSignals, SimState } from "../types";
 
 const STATUS: Record<SimState["status"], string> = {
@@ -226,6 +227,7 @@ export function SimulationPage() {
               {!data && <Empty>Carga la planta y pulsa «Paso» o «Iniciar» para ver señales.</Empty>}
             </div>
           </div>
+          <ForcingsPanel loaded={loaded} data={data} />
         </div>
       </section>
     </div>

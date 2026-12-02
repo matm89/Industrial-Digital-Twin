@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app import __version__
-from app.api import catalog, health, mapping, plant, plc, simulation
+from app.api import catalog, forcings, health, mapping, plant, plc, simulation
 from app.config import get_settings
 from app.errors import register_error_handlers
 from app.plc.manager import PlcManager
@@ -49,6 +49,7 @@ def create_app() -> FastAPI:
     app.include_router(mapping.router, prefix="/api/v1")
     app.include_router(plc.router, prefix="/api/v1")
     app.include_router(simulation.router, prefix="/api/v1")
+    app.include_router(forcings.router, prefix="/api/v1")
     if settings.static_dir is not None and (settings.static_dir / "index.html").is_file():
         # al final: las rutas de la API tienen prioridad sobre los ficheros estáticos
         app.mount("/", StaticFiles(directory=settings.static_dir, html=True), name="frontend")

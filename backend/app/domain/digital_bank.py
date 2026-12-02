@@ -50,6 +50,16 @@ class DigitalBank:
         self._require(sensor_id)
         self._line[sensor_id] = fault
 
+    def overrides(self) -> dict[str, tuple[bool | None, DigitalLineFault]]:
+        """(condición forzada o None, fallo de línea) de cada sensor, ahora mismo."""
+        return {i: (self._forced[i], self._line[i]) for i in self._sensors}
+
+    def restore(self, original: DigitalSensor) -> None:
+        """Devuelve un sensor a su definición guardada (quita forzado y fallo de línea)."""
+        sensor = self._require(original.id)
+        self._forced[sensor.id] = original.forced_value if original.mode == "forced" else None
+        self._line[sensor.id] = original.line_fault
+
     def active_forcings(self) -> dict[str, dict[str, object]]:
         """Qué hay forzado o averiado ahora mismo (para avisar en la interfaz)."""
         return {

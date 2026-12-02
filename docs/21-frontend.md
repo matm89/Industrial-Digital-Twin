@@ -87,3 +87,12 @@ Ruta `#/plc`. Maneja `/api/v1/plc` (doc 22):
 
 - Forzados de sensores, curvas y fallos de línea desde la simulación.
 - Tema y rótulos finales; pruebas de interfaz (Playwright).
+
+## Simulación: forzados y fallos de sensores
+
+El panel inferior de `#/simulacion` actúa sobre la simulación cargada (no sobre la planta
+guardada): forzar el valor de un sensor analógico (en SI), congelar el transmisor, provocar un fallo
+de línea (abierta, cortocircuito, intermitente) y forzar la condición de un sensor digital o su
+línea. Las filas alteradas respecto a lo guardado se resaltan y se cuentan; «Quitar todos» y
+«Reiniciar» los descartan. Un sensor ya forzado en la planta guardada se muestra como forzado pero
+no cuenta como alteración. API en `app/api/forcings.py`.

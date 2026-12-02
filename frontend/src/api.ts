@@ -16,6 +16,7 @@ import type {
   PlcSettings,
   PlcStatus,
   SensorKindInfo,
+  ForcingsView,
 } from "./types";
 import { loadSchemas } from "./schema";
 
@@ -101,6 +102,14 @@ export const api = {
     request<SimState>("PUT", "/simulation/inputs", { inputs }),
   simSignals: () => request<SimSignals>("GET", "/simulation/signals"),
   simEvents: () => request<SimEvent[]>("GET", "/simulation/events"),
+  forcings: () => request<ForcingsView>("GET", "/simulation/forcings"),
+  forceAnalog: (
+    id: string,
+    body: { simulated_value?: number | null; fault?: string; line_fault?: string },
+  ) => request<ForcingsView>("PUT", `/simulation/forcings/analog/${encodeURIComponent(id)}`, body),
+  forceDigital: (id: string, body: { forced?: boolean | null; line_fault?: string }) =>
+    request<ForcingsView>("PUT", `/simulation/forcings/digital/${encodeURIComponent(id)}`, body),
+  clearForcings: () => request<ForcingsView>("POST", "/simulation/forcings/clear"),
 };
 
 export function describeError(error: unknown): string {

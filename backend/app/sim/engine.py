@@ -261,6 +261,20 @@ class SimulationEngine:
         self._require_loaded()
         return self._digital_bank
 
+    def clear_forcings(self) -> None:
+        """Quita los forzados y fallos puestos en caliente: vuelve a lo guardado en la planta."""
+        self._require_loaded()
+        for sensor in self._plant.sensors:
+            self._analog_bank.restore(sensor)
+        for dsensor in self._plant.digital_sensors:
+            self._digital_bank.restore(dsensor)
+
+    @property
+    def loaded_plant(self) -> Plant:
+        """La planta cargada (no se modifica; los forzados en caliente no la tocan)."""
+        self._require_loaded()
+        return self._plant
+
     def set_actuator_supply(self, ok: bool) -> None:
         """Pérdida/recuperación de energía o aire de los actuadores.
 

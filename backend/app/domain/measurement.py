@@ -68,6 +68,18 @@ class MeasurementBank:
         sensor = self._sensors[sensor_id]  # KeyError si no existe
         self._sensors[sensor_id] = Sensor.model_validate({**sensor.model_dump(), **changes})
 
+    def sensors(self) -> list[Sensor]:
+        """Sensores con sus forzados y fallos actuales."""
+        return list(self._sensors.values())
+
+    def restore(self, original: Sensor) -> None:
+        """Devuelve un sensor a su definición guardada (quita forzados, fallos y curva en curso)."""
+        if original.id not in self._sensors:
+            raise KeyError(original.id)
+        self._sensors[original.id] = original
+        self._curves[original.id] = CurveState()
+        self._pending.pop(original.id, None)
+
     def set_fault(self, sensor_id: str, fault: str) -> None:
         """Fallo del transmisor: `none` o `frozen`."""
         self._update(sensor_id, fault=fault)
