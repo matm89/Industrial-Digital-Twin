@@ -79,14 +79,14 @@ def test_builtin_ids_unique() -> None:
 
 
 def test_overrides_and_name() -> None:
-    template = next(t for t in BUILTIN_TEMPLATES if t.id == "gas_tank_h2_50l")
-    c = instantiate(template, "h2_a", "Mi depósito", {"volume_m3": 0.2})
+    template = next(t for t in BUILTIN_TEMPLATES if t.id == "gas_tank")
+    c = instantiate(template, "h2_a", "Mi depósito", {"volume_m3": 0.2, "gas": "h2"})
     assert isinstance(c, GasTank)
-    assert c.name == "Mi depósito" and c.volume_m3 == 0.2
+    assert c.name == "Mi depósito" and c.volume_m3 == 0.2 and c.gas == "h2"
 
 
 def test_invalid_override_raises_validation_error() -> None:
-    template = next(t for t in BUILTIN_TEMPLATES if t.id == "gas_tank_h2_50l")
+    template = next(t for t in BUILTIN_TEMPLATES if t.id == "gas_tank")
     with pytest.raises(ValidationError):
         instantiate(template, "h2_a", None, {"burst_pa": 1.0})
 
@@ -170,7 +170,7 @@ def test_api_create_from_template(client: TestClient) -> None:
 
 
 def test_api_from_template_errors(client: TestClient) -> None:
-    ok = {"template_id": "water_tank_1m3", "id": "t1"}
+    ok = {"template_id": "water_tank", "id": "t1"}
     assert client.post(f"{P}/components/from-template", json=ok).status_code == 201
     assert client.post(f"{P}/components/from-template", json=ok).json()["error"]["code"] == (
         "component_exists"

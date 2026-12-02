@@ -3,7 +3,8 @@ import { api, describeError } from "../api";
 import { ParamsEditor } from "../ParamsEditor";
 import { SensorDialog } from "../SensorDialog";
 import { fieldsOf, loadSchemas, schemaByKind, type Schemas } from "../schema";
-import { formatIn, preferredUnit, quantityOfKey } from "../units";
+import { UnitInput } from "../UnitInput";
+import { formatIn, preferredUnit, quantityOfKey, QUANTITIES } from "../units";
 import { optionLabel } from "../labels";
 import { Empty, Filter, HeadField, Message, Modal, SearchIcon, StateIcon, Tabs } from "../components";
 import type {
@@ -566,6 +567,8 @@ function AddDialog(props: { onClose: () => void; onDone: (id: string) => void | 
   const [name, setName] = useState("");
   const [fluid, setFluid] = useState("");
   const [fluids, setFluids] = useState<string[]>([]);
+  const [gases, setGases] = useState<string[]>([]);
+  const [volume, setVolume] = useState("0.05"); // m³ (SI); se muestra en la unidad elegida
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -577,16 +580,22 @@ function AddDialog(props: { onClose: () => void; onDone: (id: string) => void | 
       .then((sc) => {
         const f = fieldsOf(schemaByKind(sc, "valve"), sc).find((x) => x.key === "fluid");
         setFluids(f?.options ?? []);
+        const g = fieldsOf(schemaByKind(sc, "gas_tank"), sc).find((x) => x.key === "gas");
+        setGases(g?.options ?? []);
       })
       .catch((e) => setError(describeError(e)));
   }, []);
 
   const chosen = templates.find((t) => t.id === templateId);
-  const needsFluid = chosen?.kind === "valve"; // el fluido de una válvula es un parámetro, no de la plantilla
+  // El fluido de una válvula y el gas/volumen de un depósito de gas son parámetros, no de la plantilla.
+  const needsFluid = chosen?.kind === "valve";
+  const needsGas = chosen?.kind === "gas_tank";
+  const volumeOk = volume.trim() !== "" && Number.isFinite(Number(volume)) && Number(volume) > 0;
+  const overrides: Record<string, Json> | undefined = needsFluid ? { fluid } : needsGas ? { gas: fluid, volume_m3: Number(volume) } : undefined;
 
   async function submit() {
     try {
-      await api.addFromTemplate(templateId, id.trim(), name.trim() || undefined, needsFluid ? { fluid } : undefined);
+      await api.addFromTemplate(templateId, id.trim(), name.trim() || undefined, overrides);
       await props.onDone(id.trim());
     } catch (e) {
       setError(describeError(e));
@@ -600,7 +609,7 @@ function AddDialog(props: { onClose: () => void; onDone: (id: string) => void | 
       footer={
         <>
           <button className="btn" onClick={props.onClose}>Cancelar</button>
-          <button className="btn primary" disabled={!templateId || !id.trim() || (needsFluid && !fluid)} onClick={() => void submit()}>
+          <button className="btn primary" disabled={!templateId || !id.trim() || ((needsFluid || needsGas) && !fluid) || (needsGas && !volumeOk)} onClick={() => void submit()}>
             Añadir
           </button>
         </>
@@ -608,21 +617,26 @@ function AddDialog(props: { onClose: () => void; onDone: (id: string) => void | 
     >
       {error && <Message kind="err">{error}</Message>}
       <Filter label="Plantilla">
-        <select value={templateId} onChange={(e) => setTemplateId(e.target.value)}>
+        <select value={templateId} onChange={(e) => { setTemplateId(e.target.value); setFluid(""); }}>
           {templates.map((t) => (
             <option key={t.id} value={t.id}>{t.name}</option>
           ))}
         </select>
       </Filter>
       {chosen && <p className="hint">{chosen.description}</p>}
-      {needsFluid && (
-        <Filter label="Fluido">
+      {(needsFluid || needsGas) && (
+        <Filter label={needsGas ? "Gas" : "Fluido"}>
           <select value={fluid} onChange={(e) => setFluid(e.target.value)}>
-            <option value="">— elige el fluido —</option>
-            {fluids.map((o) => (
-              <option key={o} value={o}>{optionLabel("fluid", o)}</option>
+            <option value="">— elige {needsGas ? "el gas" : "el fluido"} —</option>
+            {(needsGas ? gases : fluids).map((o) => (
+              <option key={o} value={o}>{optionLabel(needsGas ? "gas" : "fluid", o)}</option>
             ))}
           </select>
+        </Filter>
+      )}
+      {needsGas && (
+        <Filter label="Volumen">
+          <UnitInput value={volume} onChange={setVolume} quantity={QUANTITIES.volume} />
         </Filter>
       )}
       <Filter label="ID">

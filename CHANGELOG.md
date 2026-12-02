@@ -17,6 +17,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 - Empaquetado como .exe/Linux (PyInstaller + pywebview): aplazado hasta tener un MVP aceptable
   con BE y FE.
 
+## [0.11.1] - 2026-12-02
+
+### Cambiado
+- Depósitos: ya no hay plantillas con volumen o gas en el nombre. Quedan **Depósito de agua** y
+  **Depósito de gas**; el gas (aire/H2) y el volumen se eligen al añadirlo (con selector de unidad) y
+  todo se puede editar después. Los depósitos ya creados no cambian.
+- Tests: 557 → 556 (plantillas de depósito 3 → 2).
+
 ## [0.11.0] - 2026-12-02
 
 ### Cambiado
