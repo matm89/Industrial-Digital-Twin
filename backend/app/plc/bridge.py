@@ -1,4 +1,4 @@
-"""Puente entre el gemelo y el PLC según el mapping (transportes ``s7`` y ``opcua``).
+"""Puente entre el gemelo y el PLC según el mapping (transportes ``s7``, ``opcua`` y ``plcsim``).
 
 - ``read_commands``: lee las órdenes del PLC (``plc_to_twin``) y las convierte a SI para el motor.
 - ``write_feedback``: escribe las medidas del gemelo (``twin_to_plc``) en la memoria del PLC.
@@ -12,7 +12,8 @@ rotura o cortocircuito del perfil; y si no hay nada de eso, no escribe nada.
 Una señal con ``analog_profile`` usa como escalado la escala del sensor (SI) ↔ el crudo del
 perfil; así, cambiar de PLC es editar el perfil, no cada señal.
 
-``s7`` accede a marcas/DB por bytes (``PlcMemory``) y ``opcua`` por NodeId (``NodeAccess``).
+``s7`` accede a marcas/DB por bytes (``PlcMemory``); ``opcua`` (NodeId) y ``plcsim`` (nombre
+simbólico en PLCSIM Advanced) acceden a variables tipadas (``NodeAccess``).
 Un fallo de comunicación (``PlcCommError``) corta ese transporte durante el resto de la pasada,
 para no esperar un timeout por señal; los errores de una señal (dirección, tipo) no afectan a
 las demás.
@@ -70,6 +71,7 @@ class MappingBridge:
         memory: PlcMemory | None = None,
         *,
         nodes: NodeAccess | None = None,
+        tags: NodeAccess | None = None,
         write_enabled: bool = False,
     ) -> None:
         report = validate_mapping(mapping, signals)
@@ -77,7 +79,7 @@ class MappingBridge:
             codes = sorted({i.code for i in report.issues if i.severity == "error"})
             raise ValueError(f"El mapping no es válido: {', '.join(codes)}")
         self._memory = memory
-        self._nodes = nodes
+        self._symbolic: dict[str, NodeAccess | None] = {"opcua": nodes, "plcsim": tags}
         self.write_enabled = write_enabled
         by_id = {sig.id: sig for sig in signals}
         self._profiles: dict[str, AnalogProfile] = {}
@@ -106,7 +108,16 @@ class MappingBridge:
         self.transports: frozenset[str] = frozenset(m.transport for m in active)
 
     def _available(self, transport: str) -> bool:
-        return (self._memory if transport == "s7" else self._nodes) is not None
+        if transport == "s7":
+            return self._memory is not None
+        return self._symbolic[transport] is not None
+
+    def _access(self, m: SignalMapping) -> tuple[NodeAccess, str]:
+        """Acceso tipado y dirección (NodeId o símbolo) de una señal ``opcua``/``plcsim``."""
+        access = self._symbolic[m.transport]
+        address = m.node_id if m.transport == "opcua" else m.symbol
+        assert access is not None and address is not None
+        return access, address
 
     # ------------------------------------------------------------------ PLC → gemelo
     def read_commands(self) -> ReadResult:
@@ -139,7 +150,7 @@ class MappingBridge:
         return result
 
     def _read_one(self, m: SignalMapping) -> tuple[Value, bool]:
-        if m.transport == "opcua":
+        if m.transport != "s7":
             return self._read_node(m)
         assert self._memory is not None
         assert m.byte_offset is not None and m.area is not None
@@ -150,8 +161,8 @@ class MappingBridge:
         return raw_to_si(m.scaling, decode(m.plc_type, data))
 
     def _read_node(self, m: SignalMapping) -> tuple[Value, bool]:
-        assert self._nodes is not None and m.node_id is not None
-        raw = self._nodes.read(m.node_id)
+        access, address = self._access(m)
+        raw = access.read(address)
         if m.plc_type == "BOOL":
             if isinstance(raw, bool):
                 state = raw
@@ -211,7 +222,7 @@ class MappingBridge:
 
     def _write_one(self, m: SignalMapping, value: Value | None, fault: str | None) -> bool:
         """True si escribió; False si no había nada fiable que escribir."""
-        if m.transport == "opcua":
+        if m.transport != "s7":
             return self._write_node(m, value, fault)
         assert self._memory is not None
         assert m.byte_offset is not None and m.area is not None
@@ -230,16 +241,16 @@ class MappingBridge:
         return True
 
     def _write_node(self, m: SignalMapping, value: Value | None, fault: str | None) -> bool:
-        assert self._nodes is not None and m.node_id is not None
+        access, address = self._access(m)
         if m.plc_type == "BOOL":
             if value is None:
                 return False
-            self._nodes.write(m.node_id, "BOOL", bool(value) != m.invert)
+            access.write(address, "BOOL", bool(value) != m.invert)
             return True
         raw = self._raw_for_write(m, value, fault)
         if raw is None:
             return False
-        self._nodes.write(m.node_id, m.plc_type, coerce_raw(m.plc_type, raw))
+        access.write(address, m.plc_type, coerce_raw(m.plc_type, raw))
         return True
 
     def _raw_for_write(

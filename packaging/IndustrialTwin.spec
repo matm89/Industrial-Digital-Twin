@@ -4,6 +4,7 @@
 #   pip install -e "backend[desktop]"
 #   pyinstaller --noconfirm --clean packaging/IndustrialTwin.spec
 # El nombre de salida sale de ITWIN_ASSET_NAME (lo fija el workflow de Release).
+import importlib.util
 import os
 from pathlib import Path
 
@@ -18,7 +19,8 @@ name = os.environ.get("ITWIN_ASSET_NAME", "IndustrialTwin")
 datas = [(str(dist), "frontend")]
 binaries = []
 hiddenimports = collect_submodules("app") + collect_submodules("uvicorn")
-for package in ("snap7", "asyncua"):  # adaptadores PLC opcionales: se incluyen si están instalados
+# adaptadores PLC opcionales: se incluyen si están instalados (pythonnet solo en Windows, PLCSIM)
+for package in ("snap7", "asyncua", "pythonnet", "clr_loader"):
     try:
         d, b, h = collect_all(package)
     except Exception:  # noqa: BLE001
@@ -26,6 +28,8 @@ for package in ("snap7", "asyncua"):  # adaptadores PLC opcionales: se incluyen 
     datas += d
     binaries += b
     hiddenimports += h
+if importlib.util.find_spec("clr") is not None:
+    hiddenimports.append("clr")  # módulo de pythonnet; se importa de forma perezosa
 
 a = Analysis(
     [str(root / "packaging" / "launcher.py")],

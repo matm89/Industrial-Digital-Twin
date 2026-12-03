@@ -11,7 +11,7 @@ uvicorn app.main:app --reload      # http://127.0.0.1:8000/docs
 ruff check . ; ruff format --check . ; mypy app ; pytest
 ```
 
-Extras opcionales: `[s7]` (python-snap7) y `[opcua]` (asyncua). Sin ellos el backend arranca y la
+Extras opcionales: `[s7]` (python-snap7), `[opcua]` (asyncua) y `[plcsim]` (pythonnet, solo Windows con S7-PLCSIM Advanced). Sin ellos el backend arranca y la
 conexión con el PLC informa del transporte no disponible.
 
 Ejecutable: `python -m app.desktop --no-update` arranca como lo hace el .exe; el extra `[desktop]`

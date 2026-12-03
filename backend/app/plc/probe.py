@@ -5,6 +5,7 @@ Uso (los valores de host, rack, slot, DB y offsets los fija el usuario; nada se 
     python -m app.plc.probe s7 --host 192.0.2.10 --rack 0 --slot 1 --read M:0:INT --read DB1:4:REAL
     python -m app.plc.probe s7 --host 192.0.2.10 --read M:10.3:BOOL
     python -m app.plc.probe opcua --url opc.tcp://192.0.2.10:4840 --node "nsu=urn:x;s=Var"
+    python -m app.plc.probe plcsim --instance Twin --tag DB_TwinToPLC.Tank01.Level
 
 Formato de ``--read``: ``<M|DB<n>>:<offset>[.<bit>]:<TIPO>``. Nunca escribe: los adaptadores se
 crean con ``allow_writes=False`` y esta herramienta no llama a ``write``. Código de salida 0 si
@@ -128,6 +129,23 @@ def run_opcua(args: argparse.Namespace) -> int:
     return 0 if all(results) else 1
 
 
+def run_plcsim(args: argparse.Namespace) -> int:
+    from app.plc.plcsim_adapter import PlcSimTags
+
+    tags = PlcSimTags(args.instance, api_dll=args.api_dll)
+    try:
+        tags.connect()
+    except PlcMemoryError as exc:
+        print(f"FALLO conexión PLCSIM Advanced {args.instance!r}: {exc}")
+        return 1
+    try:
+        print(f"Conectado a PLCSIM Advanced {args.instance!r} ({tags.operating_state})")
+        results = [_report(t, functools.partial(tags.read, t)) for t in args.tag]
+    finally:
+        tags.close()
+    return 0 if all(results) else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="python -m app.plc.probe", description=__doc__.split("\n")[0])
     sub = p.add_subparsers(dest="transport", required=True)
@@ -146,13 +164,19 @@ def build_parser() -> argparse.ArgumentParser:
     ua.add_argument("--password-env", metavar="VARIABLE")
     ua.add_argument("--timeout", type=float, default=2.0)
     ua.set_defaults(func=run_opcua)
+    sim = sub.add_parser("plcsim", help="S7-PLCSIM Advanced por nombre simbólico (Windows)")
+    sim.add_argument("--instance", required=True, help="Nombre de la instancia registrada")
+    sim.add_argument("--tag", action="append", default=[], metavar="DB.MIEMBRO")
+    sim.add_argument("--api-dll", help="Ruta de la DLL de la API (por defecto, la instalada)")
+    sim.set_defaults(func=run_plcsim)
     return p
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    if not (args.read if args.transport == "s7" else args.node):
-        print("Indica al menos una lectura (--read / --node)")
+    wanted = {"s7": "read", "opcua": "node", "plcsim": "tag"}[args.transport]
+    if not getattr(args, wanted):
+        print("Indica al menos una lectura (--read / --node / --tag)")
         return 2
     try:
         return int(args.func(args))

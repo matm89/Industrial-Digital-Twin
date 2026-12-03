@@ -7,25 +7,27 @@ conexión (``set_write_enabled`` es una decisión explícita).
 
 import importlib.util
 import os
+import sys
 from collections.abc import Callable, Mapping
 from dataclasses import asdict
 from typing import Any
 
 from app.domain.plant import plant_signals
 from app.mapping.validate import validate_mapping
-from app.plc.adapter_base import ReconnectingAdapter
+from app.plc.adapter_base import AdapterUnavailable, ReconnectingAdapter
 from app.plc.bridge import MappingBridge
-from app.plc.config import OpcUaSettings, PlcConfig, S7Settings
+from app.plc.config import OpcUaSettings, PlcConfig, PlcSimSettings, S7Settings
 from app.plc.link import PlcLink
 from app.plc.memory import PlcCommError
 from app.plc.opcua_adapter import OpcUaNodes
+from app.plc.plcsim_adapter import PlcSimTags
 from app.plc.s7_adapter import S7Memory
 from app.sim.engine import SimEvent
 from app.sim.runner import SimulationRunner
 from app.store import MappingStore, PlantStore, PlcConfigStore
 
-LIBRARIES = {"s7": "snap7", "opcua": "asyncua"}
-EXTRAS = {"s7": "s7", "opcua": "opcua"}
+LIBRARIES = {"s7": "snap7", "opcua": "asyncua", "plcsim": "pythonnet"}
+EXTRAS = {"s7": "s7", "opcua": "opcua", "plcsim": "plcsim"}
 
 
 class PlcManagerError(Exception):
@@ -35,7 +37,9 @@ class PlcManagerError(Exception):
 
 
 def libraries_available() -> dict[str, bool]:
-    return {name: importlib.util.find_spec(mod) is not None for name, mod in LIBRARIES.items()}
+    found = {name: importlib.util.find_spec(mod) is not None for name, mod in LIBRARIES.items()}
+    found["plcsim"] = found["plcsim"] and sys.platform == "win32"  # PLCSIM Advanced es de Windows
+    return found
 
 
 def _default_s7(cfg: S7Settings, plc: PlcConfig) -> ReconnectingAdapter:
@@ -63,6 +67,10 @@ def _default_opcua(
     )  # fmt: skip
 
 
+def _default_plcsim(cfg: PlcSimSettings, plc: PlcConfig) -> ReconnectingAdapter:
+    return PlcSimTags(cfg.instance, api_dll=cfg.api_dll, reconnect_s=plc.reconnect_s)
+
+
 class PlcManager:
     def __init__(
         self,
@@ -73,6 +81,9 @@ class PlcManager:
         *,
         s7_factory: Callable[[S7Settings, PlcConfig], ReconnectingAdapter] = _default_s7,
         opcua_factory: Callable[[OpcUaSettings, PlcConfig], ReconnectingAdapter] | None = None,
+        plcsim_factory: Callable[
+            [PlcSimSettings, PlcConfig], ReconnectingAdapter
+        ] = _default_plcsim,
         env: Mapping[str, str] | None = None,
         check_libraries: bool = True,
     ) -> None:
@@ -81,6 +92,7 @@ class PlcManager:
         self._env = os.environ if env is None else env
         self._s7_factory = s7_factory
         self._opcua_factory = opcua_factory or (lambda c, p: _default_opcua(c, p, self._env))
+        self._plcsim_factory = plcsim_factory
         self._check_libraries = check_libraries
         self.link: PlcLink | None = None
         self._connected_revision: int | None = None
@@ -115,7 +127,10 @@ class PlcManager:
             absent = [t for t in transports if not libs[t]]
             if absent:
                 hint = ", ".join(
-                    f"pip install 'industrial-twin-backend[{EXTRAS[t]}]'" for t in absent
+                    "PLCSIM Advanced solo funciona en Windows"
+                    if t == "plcsim" and sys.platform != "win32"
+                    else f"pip install 'industrial-twin-backend[{EXTRAS[t]}]'"
+                    for t in absent
                 )
                 raise PlcManagerError(
                     422, "adapter_unavailable", f"Falta una librería de PLC: {hint}", absent
@@ -127,11 +142,15 @@ class PlcManager:
         if "opcua" in transports:
             assert cfg.opcua is not None
             adapters["opcua"] = self._opcua_factory(cfg.opcua, cfg)
+        if "plcsim" in transports:
+            assert cfg.plcsim is not None
+            adapters["plcsim"] = self._plcsim_factory(cfg.plcsim, cfg)
         bridge = MappingBridge(
             mapping,
             signals,
             memory=adapters.get("s7"),  # type: ignore[arg-type]
             nodes=adapters.get("opcua"),  # type: ignore[arg-type]
+            tags=adapters.get("plcsim"),  # type: ignore[arg-type]
             write_enabled=False,
         )
         link = PlcLink(bridge, adapters, poll_s=cfg.poll_s, stale_after_s=cfg.stale_after_s)
@@ -141,6 +160,10 @@ class PlcManager:
                 adapter.connect()
             except PlcCommError as exc:
                 first_errors[name] = str(exc)
+            except AdapterUnavailable as exc:  # p. ej. no se encuentra la DLL de PLCSIM
+                for opened in adapters.values():
+                    opened.close()
+                raise PlcManagerError(422, "adapter_unavailable", str(exc), [name]) from exc
         self._runner.comm_loss_policy = cfg.on_comm_loss
         self._runner.attach_bridge(link)
         link.start()

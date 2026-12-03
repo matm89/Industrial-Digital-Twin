@@ -13,6 +13,9 @@ interface Form {
   url: string;
   username: string;
   passwordEnv: string;
+  useSim: boolean;
+  instance: string;
+  apiDll: string;
   timeout: string;
   reconnect: string;
   poll: string;
@@ -31,6 +34,9 @@ function toForm(c: PlcSettings): Form {
     url: c.opcua?.url ?? "",
     username: c.opcua?.username ?? "",
     passwordEnv: c.opcua?.password_env ?? "",
+    useSim: c.plcsim !== null,
+    instance: c.plcsim?.instance ?? "",
+    apiDll: c.plcsim?.api_dll ?? "",
     timeout: String(c.timeout_s),
     reconnect: String(c.reconnect_s),
     poll: String(c.poll_s),
@@ -51,6 +57,7 @@ function toSettings(f: Form): PlcSettings {
           password_env: f.passwordEnv.trim() || null,
         }
       : null,
+    plcsim: f.useSim ? { instance: f.instance.trim(), api_dll: f.apiDll.trim() || null } : null,
     timeout_s: Number(f.timeout),
     reconnect_s: Number(f.reconnect),
     poll_s: Number(f.poll),
@@ -59,7 +66,7 @@ function toSettings(f: Form): PlcSettings {
   };
 }
 
-const NAMES: Record<string, string> = { s7: "S7comm", opcua: "OPC UA" };
+const NAMES: Record<string, string> = { s7: "S7comm", opcua: "OPC UA", plcsim: "PLCSIM Advanced" };
 
 export function PlcPage() {
   const [status, setStatus] = useState<PlcStatus | null>(null);
@@ -251,6 +258,17 @@ export function PlcPage() {
                   {num("url", "URL", "opc.tcp://host:puerto")}
                   {num("username", "Usuario", "opcional")}
                   {num("passwordEnv", "Variable contraseña", "Nombre de la variable de entorno; nunca la contraseña")}
+                </>
+              )}
+              <label className="hint check">
+                <input type="checkbox" checked={form.useSim} disabled={connected} onChange={(e) => set("useSim", e.target.checked)} />
+                PLCSIM Advanced (Windows)
+                {status && !status.libraries.plcsim && " · no disponible (Windows + pythonnet)"}
+              </label>
+              {form.useSim && (
+                <>
+                  {num("instance", "Instancia", "Nombre en el Control Panel de PLCSIM")}
+                  {num("apiDll", "DLL de la API", "vacío = versión instalada más reciente")}
                 </>
               )}
               <p className="hint">Tiempos</p>

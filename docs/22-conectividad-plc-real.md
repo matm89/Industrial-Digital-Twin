@@ -16,7 +16,7 @@ conexión controlada desde la API. La pantalla de conexión del FE está en el d
 | Gestor | `app/plc/manager.py` | Une configuración + mapping + planta + runner |
 | API | `app/api/plc.py` | `/api/v1/plc` |
 
-Las librerías son **opcionales**: `pip install "industrial-twin-backend[s7]"` y/o `[opcua]`
+Las librerías son **opcionales**: `pip install "industrial-twin-backend[s7]"`, `[opcua]` y/o `[plcsim]` (solo Windows, ver doc 25)
 (`[dev]` incluye ambas). Sin ellas el backend arranca igual; solo falla al conectar ese transporte
 con `adapter_unavailable` y la orden de instalación.
 

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api, describeError } from "./api";
 import { Filter, Message, Modal } from "./components";
-import type { AnalogProfile, Scaling, Signal, SignalMapping } from "./types";
+import type { AnalogProfile, Scaling, Signal, SignalMapping, Transport } from "./types";
 
 const REAL_TYPES = ["REAL", "INT", "UINT", "WORD", "DINT", "UDINT", "DWORD", "BYTE"];
 
@@ -24,7 +24,7 @@ export function MappingEditor(props: {
     current?.analog_profile ?? (analogSensor && !current && profiles.length ? profiles[0].id : ""),
   );
   const profile = analogSensor ? profiles.find((p) => p.id === profileId) : undefined;
-  const [transport, setTransport] = useState<"s7" | "opcua">(current?.transport ?? "s7");
+  const [transport, setTransport] = useState<Transport>(current?.transport ?? "s7");
   const [plcTypeManual, setPlcType] = useState(current?.plc_type ?? (isBool ? "BOOL" : "REAL"));
   const [enabled, setEnabled] = useState(current?.enabled ?? true);
   const [access, setAccess] = useState(current?.access ?? "read_only");
@@ -33,6 +33,7 @@ export function MappingEditor(props: {
   const [byte, setByte] = useState(String(current?.byte_offset ?? ""));
   const [bit, setBit] = useState(String(current?.bit_offset ?? "0"));
   const [node, setNode] = useState(current?.node_id ?? "");
+  const [symbol, setSymbol] = useState(current?.symbol ?? "");
   const [tag, setTag] = useState(current?.plc_tag ?? "");
   const [invert, setInvert] = useState(current?.invert ?? false);
   const [useScaling, setUseScaling] = useState(Boolean(current?.scaling));
@@ -64,6 +65,9 @@ export function MappingEditor(props: {
     if (transport === "opcua") {
       if (!node.trim()) return "Indica el NodeId";
       base.node_id = node.trim();
+    } else if (transport === "plcsim") {
+      if (!symbol.trim()) return "Indica la variable (DB.Miembro)";
+      base.symbol = symbol.trim();
     } else {
       const b = numberOrNull(byte);
       if (b === null) return "Indica el byte (offset)";
@@ -134,9 +138,10 @@ export function MappingEditor(props: {
         {signal.description} · {command ? "El PLC escribe, el gemelo lee" : "El gemelo escribe, el PLC lee"}
       </p>
       <Filter label="Transporte">
-        <select value={transport} onChange={(e) => setTransport(e.target.value as "s7" | "opcua")}>
+        <select value={transport} onChange={(e) => setTransport(e.target.value as Transport)}>
           <option value="s7">S7comm (marcas / DB)</option>
           <option value="opcua">OPC UA</option>
+          <option value="plcsim">PLCSIM Advanced (variable)</option>
         </select>
       </Filter>
       {analogSensor && (
@@ -173,8 +178,10 @@ export function MappingEditor(props: {
           <Filter label="Byte">{num(byte, setByte, "offset")}</Filter>
           {isBool && <Filter label="Bit (0–7)">{num(bit, setBit)}</Filter>}
         </>
-      ) : (
+      ) : transport === "opcua" ? (
         <Filter label="NodeId">{num(node, setNode, "ns=3;s=DB.Variable")}</Filter>
+      ) : (
+        <Filter label="Variable">{num(symbol, setSymbol, "DB_TwinToPLC.Tank01.Level")}</Filter>
       )}
       <Filter label="Tag PLC">{num(tag, setTag, "opcional")}</Filter>
       {isBool && (

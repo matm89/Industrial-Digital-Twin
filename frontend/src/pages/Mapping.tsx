@@ -9,9 +9,12 @@ const WIDTH: Record<string, string> = {
   BOOL: "X", BYTE: "B", WORD: "W", INT: "W", UINT: "W", DWORD: "D", DINT: "D", UDINT: "D", REAL: "D",
 };
 
+const TRANSPORTS: Record<string, string> = { s7: "S7comm", opcua: "OPC UA", plcsim: "PLCSIM" };
+
 /** Dirección en notación Siemens: M0.0, MB10, MW10, MD10 · DB1.DBX0.0, DB1.DBW10… */
 function address(m: SignalMapping): string {
   if (m.transport === "opcua") return m.node_id ?? "—";
+  if (m.transport === "plcsim") return m.symbol ?? "—";
   const w = WIDTH[m.plc_type] ?? "?";
   const bit = m.plc_type === "BOOL" ? `.${m.bit_offset}` : "";
   if (m.area === "DB") return `DB${m.db_number}.DB${w}${m.byte_offset}${bit}`;
@@ -99,7 +102,7 @@ export function MappingPage() {
                       <td className="mono">{s.id}</td>
                       <td className="c"><span className={`chip ${s.direction === "command" ? "cmd" : "fb"}`}>{s.direction === "command" ? "PLC → gemelo" : "gemelo → PLC"}</span></td>
                       <td className="c">{s.data_type === "bool" ? "BOOL" : "REAL"}</td>
-                      <td className="c">{m ? (m.transport === "s7" ? "S7comm" : "OPC UA") : ""}</td>
+                      <td className="c">{m ? TRANSPORTS[m.transport] : ""}</td>
                       <td className="mono">{m ? address(m) : ""}</td>
                       <td className="c" title={m?.analog_profile ? `perfil ${m.analog_profile}` : undefined}>
                         {m?.plc_type ?? ""}

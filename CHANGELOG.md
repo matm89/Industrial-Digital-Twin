@@ -4,12 +4,21 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
+### Añadido
+- **Transporte `plcsim`** (S7-PLCSIM Advanced, etapa 1 de doc 25): adaptador `PlcSimTags` que lee y
+  escribe variables del PLC virtual por nombre simbólico con la API de Runtime de Siemens
+  (`pythonnet`, solo Windows; la DLL se carga desde la instalación y no se distribuye). Mismo
+  contrato que OPC UA: reconexión con espera, escritura vetada por defecto y errores por señal o
+  por transporte. Campo `symbol` en el mapping, sección `plcsim` en la configuración del PLC,
+  `python -m app.plc.probe plcsim`, extra `[plcsim]` y opción en las páginas Mapping y PLC.
+
 ### Documentación
 - README, `docs/03`, `05`, `07`, `08`, `09`, `10` y los README de backend y frontend puestos al día
   con el estado v0.10.1: API real, estado por fase del roadmap y próximos pasos, ids tipo tag,
   adaptadores PLC y pruebas.
 
 ### Pendiente
+- Probar `plcsim` contra PLCSIM Advanced real (la parte .NET no tiene pruebas automáticas).
 - **Prueba de laboratorio** (OpenPLC Runtime v4 en Docker, pasarela OPC UA, y S7-1500 real):
   pendiente; falta incorporar `infra/` del laboratorio al repositorio. Documentada en doc 22.
 - Probar contra OpenPLC y un S7-1500 real; OPC UA con certificados y suscripciones.

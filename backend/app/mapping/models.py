@@ -5,6 +5,10 @@ Unidades SI en el gemelo; la conversión a valor crudo del PLC (p. ej. 0..27648 
 analógica) vive aquí. Dirección vista desde el PLC:
   ``plc_to_twin``: el PLC escribe, el gemelo lee (señales ``command``);
   ``twin_to_plc``: el gemelo escribe, el PLC lee (señales ``feedback``).
+
+Transportes: ``s7`` (marcas/DB por bytes), ``opcua`` (NodeId) y ``plcsim`` (nombre simbólico de
+la variable en S7-PLCSIM Advanced, p. ej. ``DB_TwinToPLC.Tank01.Level``; sirve con DB
+optimizados porque no usa offsets).
 """
 
 from typing import Literal
@@ -14,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.domain.components import ID_PATTERN
 
 PlcType = Literal["BOOL", "BYTE", "WORD", "DWORD", "INT", "UINT", "DINT", "UDINT", "REAL"]
-Transport = Literal["s7", "opcua"]
+Transport = Literal["s7", "opcua", "plcsim"]
 S7Area = Literal["M", "DB"]  # M = marcas (MB/MW/MD), DB = bloque de datos
 MappingDirection = Literal["plc_to_twin", "twin_to_plc"]
 Access = Literal["read_only", "write_allowed"]
@@ -126,6 +130,14 @@ class SignalMapping(BaseModel):
     bit_offset: int | None = Field(default=None, ge=0, le=7)
     # OPC UA
     node_id: str | None = Field(default=None, min_length=1, max_length=200)
+    # PLCSIM Advanced
+    symbol: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=200,
+        pattern=r"^[^\x00-\x1f]+$",
+        description="Nombre simbólico de la variable en PLCSIM Advanced (DB.Miembro)",
+    )
     # conversión
     scaling: Scaling | None = None
     analog_profile: str | None = Field(
@@ -147,6 +159,7 @@ class SignalMapping(BaseModel):
 
     @model_validator(mode="after")
     def _check(self) -> "SignalMapping":
+        s7_fields = (self.area, self.db_number, self.byte_offset, self.bit_offset)
         if self.transport == "s7":
             if self.area is None or self.byte_offset is None:
                 raise ValueError("s7 exige area y byte_offset")
@@ -154,13 +167,20 @@ class SignalMapping(BaseModel):
                 raise ValueError("area DB exige db_number")
             if self.area == "M" and self.db_number is not None:
                 raise ValueError("area M (marcas) no lleva db_number")
-            if self.node_id is not None:
-                raise ValueError("s7 no usa node_id")
-        else:
+            if self.node_id is not None or self.symbol is not None:
+                raise ValueError("s7 no usa node_id ni symbol")
+        elif self.transport == "opcua":
             if self.node_id is None:
                 raise ValueError("opcua exige node_id")
-            if any(v is not None for v in (self.area, self.db_number, self.byte_offset)):
-                raise ValueError("opcua no usa area, db_number ni byte_offset")
+            if any(v is not None for v in s7_fields) or self.symbol is not None:
+                raise ValueError("opcua no usa area, db_number, byte_offset, bit_offset ni symbol")
+        else:
+            if self.symbol is None:
+                raise ValueError("plcsim exige symbol")
+            if any(v is not None for v in s7_fields) or self.node_id is not None:
+                raise ValueError(
+                    "plcsim no usa area, db_number, byte_offset, bit_offset ni node_id"
+                )
         if self.plc_type == "BOOL":
             if self.transport == "s7" and self.bit_offset is None:
                 raise ValueError("BOOL en s7 exige bit_offset")

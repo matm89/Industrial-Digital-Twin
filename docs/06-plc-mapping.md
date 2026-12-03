@@ -8,9 +8,10 @@ código del modelo.
 ## Campos de un mapping
 
 -   `signal_id`: identificador interno.
--   `transport`: `opcua` o `s7`.
+-   `transport`: `opcua`, `s7` o `plcsim` (S7-PLCSIM Advanced, ver doc 25).
 -   `plc_tag`: nombre descriptivo opcional.
 -   `node_id`: para OPC UA.
+-   `symbol`: para PLCSIM Advanced, nombre simbólico de la variable (`DB.Miembro`).
 -   `db_number`, `byte_offset`, `bit_offset`: para S7 cuando aplique.
 -   `plc_type`: BOOL, INT, DINT, REAL, LREAL, etc.
 -   `direction`: `plc_to_twin`, `twin_to_plc` o `bidirectional`.

@@ -90,6 +90,10 @@ def validate_mapping(mapping: MappingSet, signals: list[Signal]) -> ValidationRe
     for node, n in node_ids.items():
         if n > 1:
             err("duplicate_node_id", f"El NodeId {node} se usa {n} veces", f"node_id.{node}")
+    symbols = Counter(m.symbol for m in mapping.mappings if m.transport == "plcsim")
+    for symbol, n in symbols.items():
+        if n > 1:
+            err("duplicate_symbol", f"La variable {symbol} se usa {n} veces", f"symbol.{symbol}")
 
     # solapes de memoria S7 (entre direcciones también: el PLC y el gemelo no comparten bytes)
     spans: dict[tuple[str, int | None], list[Span]] = {}

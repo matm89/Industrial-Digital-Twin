@@ -32,6 +32,7 @@ El **PLC ejecuta el control, los interlocks y la seguridad**; el gemelo digital 
 | 🔬 **Motor de simulación propio**   | Núcleo desacoplado de FastAPI y de los protocolos     |
 | 🔌 **python-snap7** (`[s7]`)        | Adaptador S7comm a marcas/DB                          |
 | 🛰️ **asyncua** (`[opcua]`)          | Adaptador OPC UA                                      |
+| 🧪 **pythonnet** (`[plcsim]`)       | Adaptador S7-PLCSIM Advanced (solo Windows)           |
 | 💾 **JSON**                         | Persistencia de planta, mapping y conexión (sin secretos) |
 | ✅ **pytest · ruff · mypy**         | Tests, formato y tipos                                |
 

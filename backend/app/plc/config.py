@@ -37,11 +37,26 @@ class OpcUaSettings(BaseModel):
         return self
 
 
+class PlcSimSettings(BaseModel):
+    """Instancia de S7-PLCSIM Advanced (solo Windows, con PLCSIM Advanced instalado).
+
+    ``api_dll`` es la ruta de ``Siemens.Simatic.Simulation.Runtime.Api.x64.dll``; sin ella se
+    busca la versión más reciente en la ruta de instalación estándar. La DLL es de Siemens y
+    nunca se distribuye con la aplicación.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    instance: str = Field(min_length=1, max_length=64, pattern=r"^[^\x00-\x1f]+$")
+    api_dll: str | None = Field(default=None, min_length=1, max_length=260)
+
+
 class PlcConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     s7: S7Settings | None = None
     opcua: OpcUaSettings | None = None
+    plcsim: PlcSimSettings | None = None
     timeout_s: float = Field(default=2.0, ge=0.2, le=30.0, allow_inf_nan=False)
     reconnect_s: float = Field(default=2.0, ge=0.0, le=60.0, allow_inf_nan=False)
     poll_s: float = Field(default=0.05, ge=0.01, le=5.0, allow_inf_nan=False)

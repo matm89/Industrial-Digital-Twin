@@ -88,9 +88,11 @@ export interface Template {
   builtin: boolean;
 }
 
+export type Transport = "s7" | "opcua" | "plcsim";
+
 export interface SignalMapping {
   signal_id: string;
-  transport: "s7" | "opcua";
+  transport: Transport;
   direction: "plc_to_twin" | "twin_to_plc";
   plc_type: string;
   enabled: boolean;
@@ -100,6 +102,7 @@ export interface SignalMapping {
   byte_offset?: number | null;
   bit_offset?: number | null;
   node_id?: string | null;
+  symbol?: string | null;
   scaling?: Scaling | null;
   analog_profile?: string | null;
   invert?: boolean;
@@ -189,6 +192,7 @@ export interface SensorKindInfo {
 export interface PlcSettings {
   s7: { host: string; rack: number; slot: number; port: number } | null;
   opcua: { url: string; username: string | null; password_env: string | null } | null;
+  plcsim: { instance: string; api_dll: string | null } | null;
   timeout_s: number;
   reconnect_s: number;
   poll_s: number;
