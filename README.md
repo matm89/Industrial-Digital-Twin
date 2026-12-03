@@ -154,7 +154,7 @@ ruff check . ; ruff format --check . ; mypy app ; pytest     # 628 tests
 
 ```bash
 # 1. Subir la versión en backend/app/__init__.py y frontend/package.json + sección en CHANGELOG.md
-git tag v0.13.0 && git push origin v0.13.0
+git tag v0.14.0 && git push origin v0.14.0
 # 2. GitHub Actions pasa los tests, compila en Windows y Linux y publica la Release
 ```
 
@@ -214,7 +214,7 @@ Industrial-Digital-Twin/
 ├── .github/workflows/    # Release: compila .exe y binario Linux con cada etiqueta vX.Y.Z
 ├── docs/                 # Diseño (01–10) y notas de implementación (11–24)
 ├── prompts/              # Prompts de arranque para Claude Code
-├── CHANGELOG.md          # Registro de cambios (hoy v0.13.0)
+├── CHANGELOG.md          # Registro de cambios (hoy v0.14.0)
 └── README.md
 ```
 

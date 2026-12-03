@@ -4,6 +4,15 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
+### Pendiente
+- Probar `plcsim` contra PLCSIM Advanced real (la parte .NET no tiene pruebas automáticas).
+- **Prueba de laboratorio** (OpenPLC Runtime v4 en Docker, pasarela OPC UA, y S7-1500 real):
+  pendiente; falta incorporar `infra/` del laboratorio al repositorio. Documentada en doc 22.
+- Probar contra OpenPLC y un S7-1500 real; OPC UA con certificados y suscripciones.
+- Sensores de operador/conexión y sensores sin equipo desde la UI (los forzados ya están); importador de P&ID (derivaciones en T).
+
+## [0.14.0] - 2026-12-03
+
 ### Añadido
 - **Transporte `plcsim`** (S7-PLCSIM Advanced, etapa 1 de doc 25): adaptador `PlcSimTags` que lee y
   escribe variables del PLC virtual por nombre simbólico con la API de Runtime de Siemens
@@ -16,13 +25,6 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 - README, `docs/03`, `05`, `07`, `08`, `09`, `10` y los README de backend y frontend puestos al día
   con el estado v0.10.1: API real, estado por fase del roadmap y próximos pasos, ids tipo tag,
   adaptadores PLC y pruebas.
-
-### Pendiente
-- Probar `plcsim` contra PLCSIM Advanced real (la parte .NET no tiene pruebas automáticas).
-- **Prueba de laboratorio** (OpenPLC Runtime v4 en Docker, pasarela OPC UA, y S7-1500 real):
-  pendiente; falta incorporar `infra/` del laboratorio al repositorio. Documentada en doc 22.
-- Probar contra OpenPLC y un S7-1500 real; OPC UA con certificados y suscripciones.
-- Sensores de operador/conexión y sensores sin equipo desde la UI (los forzados ya están); importador de P&ID (derivaciones en T).
 
 ## [0.13.0] - 2026-12-03
 
