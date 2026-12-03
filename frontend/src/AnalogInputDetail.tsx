@@ -12,8 +12,7 @@ type Obj = Record<string, Json | undefined>;
 
 // Qué campos del transmisor van en cada pestaña.
 const PARAM_KEYS = [
-  "tag", "kind", "target", "port", "source_variable", "gain", "bias", "unit_label", "mount_height_m",
-  "signal", "range_min", "range_max", "offset", "noise_std", "time_constant_s",
+  "tag", "kind", "unit_label", "signal", "range_min", "range_max", "offset", "noise_std", "time_constant_s",
 ];
 const SIM_KEYS = [
   "mode", "simulated_value", "curve", "fault", "line_fault", "intermittent_period_s",
@@ -32,7 +31,7 @@ function address(m: SignalMapping): string {
   return m.area === "DB" ? `DB${m.db_number}.DBB${m.byte_offset}` : `MB${m.byte_offset}`;
 }
 
-/** Ficha de una entrada analógica de planta: la instrumentación que lee el PLC. */
+/** Ficha de una entrada analógica de planta: componente con su propio valor de proceso simulado. */
 export function AnalogInputDetail(props: {
   sensorId: string;
   plant: Plant;
@@ -41,7 +40,6 @@ export function AnalogInputDetail(props: {
   schemas: Schemas | null;
   tab: AnalogTab;
   setTab: (t: AnalogTab) => void;
-  onOpenComponent: (id: string) => void;
   onChanged: (id?: string) => void | Promise<void>;
 }) {
   const { plant, signals, issues } = props;
@@ -84,13 +82,7 @@ export function AnalogInputDetail(props: {
               <td className="num">{i + 1}</td>
               <td className="mono">{k}</td>
               <td>
-                {k === "target" && target ? (
-                  <a href="#" onClick={(e) => { e.preventDefault(); props.onOpenComponent(target.id); }}>
-                    {target.name} ({target.id})
-                  </a>
-                ) : (
-                  show(k, sensor[k])
-                )}
+                {show(k, sensor[k])}
                 {["range_min", "range_max", "simulated_value", "offset", "noise_std"].includes(k) && unit ? ` ${unit}` : ""}
               </td>
             </tr>
@@ -105,12 +97,10 @@ export function AnalogInputDetail(props: {
       <div className="head-grid">
         <HeadField label="Nombre">{String(sensor.name)}</HeadField>
         <HeadField label="Tipo">Entrada analógica · {optionLabel("kind", String(sensor.kind))}</HeadField>
-        <HeadField label="Mide">
-          {target ? (
-            <a href="#" onClick={(e) => { e.preventDefault(); props.onOpenComponent(target.id); }}>
-              {target.name} ({target.id})
-            </a>
-          ) : String(sensor.target ?? "—")}
+        <HeadField label="Valor de proceso">
+          {sensor.mode === "curve"
+            ? "simulado con curva"
+            : `simulado: ${String(sensor.simulated_value ?? "—")} ${unit}`}
         </HeadField>
         <HeadField label="Señal">{optionLabel("signal", String(sensor.signal))}</HeadField>
         <HeadField label="Estado"><StateIcon state={state} /></HeadField>
@@ -136,7 +126,7 @@ export function AnalogInputDetail(props: {
         {(props.tab === "params" || props.tab === "simulation") && (
           <>
             <div className="tab-actions">
-              <button className="btn" disabled={!props.schemas || !target} onClick={() => setEditingSensor(true)}>
+              <button className="btn" disabled={!props.schemas} onClick={() => setEditingSensor(true)}>
                 {props.tab === "params" ? "Editar parámetros" : "Editar simulación y fallos"}
               </button>
             </div>
@@ -200,7 +190,7 @@ export function AnalogInputDetail(props: {
           </div>
         )}
       </div>
-      {editingSensor && props.schemas && target && (
+      {editingSensor && props.schemas && (
         <SensorDialog
           component={target}
           schemas={props.schemas}

@@ -29,24 +29,32 @@ lea un valor bueno.
 El runner se las pasa al puente (`write_feedback(values, line_faults)`) para que elija el valor de
 fallo.
 
-## Entradas analógicas de planta en Equipos (v0.15.0)
+## Entradas analógicas de planta en Equipos (v0.15.0–v0.16.0)
 
 Hay dos tipos de sensor:
 
-- **Sensores de los equipos.** Los usa la simulación para parar los equipos de forma autónoma:
-  la protección por sobrepresión del motor y los disparos de aspiración y descarga del compresor.
-  Son parámetros del propio equipo.
-- **Entradas analógicas de planta** (PT, FT, LT, TT…). Son la instrumentación que lee el PLC:
-  - aparecen en la lista de Equipos con el tipo «Entrada analógica»;
-  - se crean con «+» → «Entrada analógica». Primero se elige el equipo que miden y después el
-    transmisor, la señal y la escala;
-  - también salen en la pestaña Sensores del equipo medido, con un enlace a su ficha.
+- **Sensores de los equipos** (con `target`). Miden el proceso simulado de un depósito, una
+  válvula o un compresor. Se gestionan en la pestaña Sensores de ese equipo. Las protecciones
+  propias del equipo (paro por sobrepresión, disparos del compresor) son parámetros del equipo.
+- **Entradas analógicas de planta** (sin `target`). Son un componente en sí: tienen su propio
+  valor de proceso simulado, fijo (`mode=simulated`) o con curva (`mode=curve`). El PLC las lee
+  para su lógica, por ejemplo para abrir una válvula según ese valor.
+  - Aparecen en la lista de Equipos con el tipo «Entrada analógica».
+  - Se crean con «+» → «Entrada analógica», dando directamente sus parámetros: transmisor, señal
+    4-20 mA o 0-10 V, escala y valor o curva.
+  - Su señal aparece en Mapping PLC en cuanto se crean.
+
+Reglas del modelo para una entrada sin `target`:
+- `mode` debe ser `simulated` o `curve`; `process` se rechaza, también al forzar en caliente (422);
+- no admite `source_variable` ni `port`;
+- `UT` no admite entrada sin `target`, porque necesita la altura del depósito;
+- no genera los avisos `sensor_simulated`/`sensor_curve`, porque para ella es lo normal.
 
 La ficha de una entrada tiene estas pestañas:
 
 | Pestaña | Contenido |
 |---|---|
-| Parámetros | Transmisor, enlace, señal y escala |
+| Parámetros | Transmisor, señal y escala |
 | PLC | Dirección, crudo y valores de fallo |
 | Simulación | Modo, valor simulado, curva y fallos |
 | Señales | La señal que va al PLC |
@@ -66,7 +74,8 @@ propios valores en el mapping de su señal:
 }
 ```
 
-- Se editan en Equipos → entrada → PLC. Mapping PLC solo los muestra: allí se edita la dirección.
+- En las entradas de planta se editan en Equipos → entrada → PLC; Mapping PLC solo los muestra
+  y allí se edita la dirección. En los sensores de un equipo se editan en Mapping PLC.
   Los valores se guardan en el mapping (CLAUDE.md: los escalados salen del mapping configurable).
 - La escala SI (`range_min…range_max`) se toma siempre de la entrada y no se copia en el mapping.
   Si cambia la escala, el escalado la sigue.

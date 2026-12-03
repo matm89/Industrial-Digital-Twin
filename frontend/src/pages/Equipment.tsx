@@ -19,7 +19,8 @@ import type {
 } from "../types";
 
 const FLUIDS: Record<string, string> = { water: "Agua", h2: "Hidrógeno (H2)", air: "Aire" };
-// Las entradas analógicas (instrumentación que lee el PLC) se listan junto a los equipos.
+// Las entradas analógicas de planta (sin equipo medido: valor de proceso simulado que lee el PLC)
+// son componentes en sí y se listan junto a los equipos.
 const AI_KIND = "analog_input";
 const AI_LABEL = "Entrada analógica";
 const aiKey = (id: string) => `ai:${id}`;
@@ -103,7 +104,7 @@ export function EquipmentPage() {
     if (!plant) return [];
     const all: Row[] = [
       ...plant.components.map((c) => ({ key: c.id, id: c.id, name: c.name, kind: c.kind, typeLabel: label(c.kind) })),
-      ...plant.sensors.map((s) => ({
+      ...plant.sensors.filter((s) => !s.target).map((s) => ({
         key: aiKey(s.id), id: s.id, name: s.name, kind: AI_KIND,
         typeLabel: `${AI_LABEL} · ${optionLabel("kind", s.kind)}`,
       })),
@@ -198,7 +199,6 @@ export function EquipmentPage() {
             schemas={schemas}
             tab={aiTab}
             setTab={setAiTab}
-            onOpenComponent={(id) => setSelected(id)}
             onChanged={reload}
           />
         ) : current && plant ? (
@@ -211,7 +211,6 @@ export function EquipmentPage() {
             types={types}
             tab={tab}
             setTab={setTab}
-            onOpenInput={(id) => { setAiTab("params"); setSelected(aiKey(id)); }}
             onChanged={reload}
           />
         ) : (
@@ -230,9 +229,8 @@ export function EquipmentPage() {
           }}
         />
       )}
-      {addingAi && plant && schemas && (
+      {addingAi && schemas && (
         <NewAnalogInputDialog
-          plant={plant}
           schemas={schemas}
           onClose={() => setAddingAi(false)}
           onDone={async (id) => {
@@ -319,7 +317,6 @@ function Detail(props: {
   types: ComponentType[];
   tab: DetailTab;
   setTab: (t: DetailTab) => void;
-  onOpenInput: (id: string) => void;
   onChanged: () => void | Promise<void>;
 }) {
   const { component: c, plant, signals, issues } = props;
@@ -454,9 +451,8 @@ function Detail(props: {
               <button className="btn" disabled={!schemas} onClick={() => setSensorDialog("new")}>+ Nuevo sensor</button>
             </div>
             <p className="hint" style={{ margin: "0 10px 6px" }}>
-              Las entradas analógicas de planta (las que lee el PLC) también están en la lista de equipos; pulsa una
-              para abrir su ficha. Las protecciones propias del equipo (paro por sobrepresión, disparos del compresor)
-              están en Parámetros.
+              Sensores del equipo: miden su proceso simulado. Las entradas analógicas de planta (valor de proceso
+              propio que lee el PLC) se crean con «+» en la lista de equipos.
             </p>
             <div className="grid-wrap">
               <table className="grid">
@@ -466,19 +462,15 @@ function Detail(props: {
                     <tr
                       key={s.id}
                       className="click"
-                      title={s.digital ? undefined : "Abrir la ficha de la entrada analógica"}
                       onClick={() => {
-                        if (!s.digital) return props.onOpenInput(s.id);
-                        const full = plant.digital_sensors.find((x) => x.id === s.id);
-                        if (full) setSensorDialog({ digital: true, sensor: full as unknown as Record<string, Json | undefined> });
+                        const full = (s.digital ? plant.digital_sensors : plant.sensors).find((x) => x.id === s.id);
+                        if (full) setSensorDialog({ digital: s.digital, sensor: full as unknown as Record<string, Json | undefined> });
                       }}
                     >
                       <td className="num">{i + 1}</td>
-                      <td className="mono">{s.digital ? s.id : <a href="#" onClick={(e) => e.preventDefault()}>{s.id}</a>}</td>
+                      <td className="mono">{s.id}</td>
                       <td>{s.name}</td>
-                      <td className="c" title={s.kind}>
-                        {s.digital ? optionLabel("kind", s.kind) : `${AI_LABEL} · ${optionLabel("kind", s.kind)}`}
-                      </td>
+                      <td className="c" title={s.kind}>{optionLabel("kind", s.kind)}</td>
                       <td className="c">
                         {s.digital ? (s.setpoint === null ? "—" : `umbral ${s.setpoint}`) : `${s.range_min} … ${s.range_max}`}
                         {s.detail && <div className="hint">{s.detail}</div>}
@@ -768,49 +760,11 @@ function AddDialog(props: {
   );
 }
 
-/** Alta de una entrada analógica: primero el equipo que mide, después el transmisor. */
+/** Alta de una entrada analógica de planta: un componente con su propio valor de proceso simulado. */
 function NewAnalogInputDialog(props: {
-  plant: Plant;
   schemas: Schemas;
   onClose: () => void;
   onDone: (id?: string) => void | Promise<void>;
 }) {
-  const candidates = props.plant.components;
-  const [targetId, setTargetId] = useState(candidates[0]?.id ?? "");
-  const [step, setStep] = useState<"target" | "sensor">("target");
-  const target = candidates.find((c) => c.id === targetId);
-  if (step === "sensor" && target) {
-    return (
-      <SensorDialog
-        component={target}
-        schemas={props.schemas}
-        analogOnly
-        onClose={props.onClose}
-        onDone={props.onDone}
-      />
-    );
-  }
-  return (
-    <Modal
-      title="Nueva entrada analógica"
-      onClose={props.onClose}
-      footer={
-        <>
-          <button className="btn" onClick={props.onClose}>Cancelar</button>
-          <button className="btn primary" disabled={!target} onClick={() => setStep("sensor")}>Siguiente</button>
-        </>
-      }
-    >
-      {candidates.length === 0 ? (
-        <Message kind="warnmsg">Añade antes el equipo que va a medir (depósito, válvula, compresor…).</Message>
-      ) : (
-        <Filter label="Mide">
-          <select value={targetId} onChange={(e) => setTargetId(e.target.value)}>
-            {candidates.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.id})</option>)}
-          </select>
-        </Filter>
-      )}
-      <p className="hint">La entrada aparecerá en la lista de equipos y en la pestaña Sensores del equipo medido.</p>
-    </Modal>
-  );
+  return <SensorDialog schemas={props.schemas} analogOnly onClose={props.onClose} onDone={props.onDone} />;
 }

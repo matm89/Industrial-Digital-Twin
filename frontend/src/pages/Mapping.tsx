@@ -119,6 +119,8 @@ export function MappingPage() {
           key={editing.id}
           signal={editing}
           current={byId.get(editing.id)}
+          // Los sensores de un equipo se configuran aquí; las entradas de planta, en Equipos.
+          editAnalogInput={editing.owner_id !== editing.id}
           onClose={() => setEditing(null)}
           onSaved={async () => {
             setEditing(null);

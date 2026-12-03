@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from app.domain.plant import Plant, plant_signals
+from app.domain.plant import Plant, plant_signals, validate_plant
 from app.domain.sensors import SHORT_CIRCUIT_MA, Sensor, SensorState, step_sensor
 from app.mapping.codec import decode
 from app.mapping.models import AnalogInput, MappingSet, SignalMapping
@@ -274,3 +274,74 @@ def test_api_refuses_analog_input_out_of_type_range(client: TestClient) -> None:
     setup_plant(client)
     r = client.put(f"{P}/mapping/signals/lt_1", json=lt(analog_input={**S7, "raw_max": 99999}))
     assert r.status_code == 422
+
+
+# --- entrada analógica de planta: componente con valor de proceso simulado ---------------
+def plant_input(**over: Any) -> dict[str, Any]:
+    base: dict[str, Any] = {
+        "id": "03-PT-201",
+        "name": "Presión de red",
+        "kind": "PT",
+        "range_min": 0.0,
+        "range_max": 1_000_000.0,
+        "mode": "simulated",
+        "simulated_value": 600_000.0,
+    }
+    return {**base, **over}
+
+
+def test_plant_input_needs_no_target_but_a_simulated_value() -> None:
+    s = Sensor.model_validate(plant_input())
+    assert s.target is None and s.unit == "Pa"
+    with pytest.raises(ValidationError, match="valor de proceso simulado"):
+        Sensor.model_validate(plant_input(mode="process", simulated_value=None))
+    with pytest.raises(ValidationError, match="source_variable ni port"):
+        Sensor.model_validate(plant_input(port="discharge"))
+    with pytest.raises(ValidationError, match="UT exige target"):
+        Sensor.model_validate(plant_input(kind="UT", range_max=2.0, simulated_value=1.0))
+
+
+def test_plant_input_with_curve_is_valid() -> None:
+    curve = {"start_value": 0.0, "end_value": 500_000.0, "rate_per_s": 10_000.0}
+    s = Sensor.model_validate(plant_input(mode="curve", simulated_value=None, curve=curve))
+    assert s.mode == "curve"
+
+
+def test_plant_input_in_the_engine_signals_and_mapping() -> None:
+    base = plant().model_dump()
+    p = Plant.model_validate({**base, "sensors": [plant_input(signal="0-10V")]})
+    issues = validate_plant(p).issues
+    assert not [i for i in issues if i.severity == "error"]
+    assert not [i for i in issues if i.code in ("sensor_simulated", "sensor_curve")]
+    sig = {s.id: s for s in plant_signals(p)}["03-PT-201"]
+    assert (sig.owner_id, sig.direction, sig.electrical_signal) == (
+        "03-PT-201",
+        "feedback",
+        "0-10V",
+    )
+    eng = SimulationEngine(EngineConfig())
+    eng.load_model(p)
+    eng.start()
+    r = eng.step(DT)
+    assert r.signals["03-PT-201"] == 600_000.0
+    assert r.analog["03-PT-201"].electrical == pytest.approx(6.0)
+    mem = InMemoryPlc()
+    item = s7("03-PT-201", "INT", byte_offset=10, access="write_allowed", analog_input=S7)
+    b = MappingBridge(mapping_with(item), plant_signals(p), mem, write_enabled=True)
+    b.write_feedback(r.signals)
+    assert int_at(mem) == round(0.6 * 27648)
+
+
+def test_api_plant_input_and_forcing_back_to_process_is_refused(client: TestClient) -> None:
+    body = {**plant().model_dump(), "sensors": []}
+    assert client.put(f"{P}/plant", json=body).status_code == 200
+    assert client.post(f"{P}/plant/sensors", json=plant_input()).status_code == 201
+    signals = {s["id"] for s in client.get(f"{P}/plant/signals").json()}
+    assert "03-PT-201" in signals
+    assert client.post(f"{P}/simulation/load").status_code == 200
+    ok = client.put(
+        f"{P}/simulation/forcings/analog/03-PT-201", json={"simulated_value": 700_000.0}
+    )
+    assert ok.status_code == 200
+    back = client.put(f"{P}/simulation/forcings/analog/03-PT-201", json={"simulated_value": None})
+    assert back.status_code == 422

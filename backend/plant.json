@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "name": "Planta",
+  "components": [
+    {
+      "id": "ta",
+      "name": "Depósito agua",
+      "kind": "water_tank",
+      "cross_section_area_m2": 0.5,
+      "height_m": 2.0,
+      "initial_level_m": 1.5,
+      "lsll_m": 0.1,
+      "lsl_m": 0.3,
+      "lsh_m": 1.6,
+      "lshh_m": 1.9
+    },
+    {
+      "id": "v1",
+      "name": "Válvula",
+      "kind": "valve",
+      "fluid_type": "water",
+      "actuation": "on_off",
+      "kv_max_m3h": 4.0,
+      "stroke_time_s": 0.5,
+      "fail_position": "closed",
+      "initial_position": 0.0,
+      "min_position": 0.0,
+      "max_position": 1.0
+    },
+    {
+      "id": "tb",
+      "name": "Depósito agua",
+      "kind": "water_tank",
+      "cross_section_area_m2": 0.5,
+      "height_m": 2.0,
+      "initial_level_m": 0.0,
+      "lsll_m": 0.1,
+      "lsl_m": 0.3,
+      "lsh_m": 1.6,
+      "lshh_m": 1.9
+    }
+  ],
+  "connections": [
+    {
+      "id": "k1",
+      "source": "ta.outlet",
+      "target": "v1.inlet"
+    },
+    {
+      "id": "k2",
+      "source": "v1.outlet",
+      "target": "tb.inlet"
+    }
+  ],
+  "sensors": [
+    {
+      "id": "03-PT-201",
+      "name": "Presión de red",
+      "tag": null,
+      "kind": "PT",
+      "target": null,
+      "source_variable": null,
+      "gain": 1.0,
+      "bias": 0.0,
+      "mount_height_m": null,
+      "unit_label": null,
+      "port": null,
+      "signal": "4-20mA",
+      "range_min": 0.0,
+      "range_max": 1000000.0,
+      "offset": 0.0,
+      "noise_std": 0.0,
+      "time_constant_s": 0.0,
+      "fault": "none",
+      "mode": "simulated",
+      "curve": null,
+      "simulated_value": 600000.0,
+      "line_fault": "none",
+      "intermittent_period_s": 10.0,
+      "intermittent_open_fraction": 0.2
+    }
+  ],
+  "digital_sensors": []
+}

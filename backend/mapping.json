@@ -1,0 +1,34 @@
+{
+  "revision": 1,
+  "mapping": {
+    "schema_version": 1,
+    "name": "Mapping",
+    "mappings": [
+      {
+        "signal_id": "03-PT-201",
+        "transport": "s7",
+        "direction": "twin_to_plc",
+        "plc_type": "INT",
+        "enabled": true,
+        "access": "read_only",
+        "plc_tag": null,
+        "engineering_unit": null,
+        "area": "M",
+        "db_number": null,
+        "byte_offset": 20,
+        "bit_offset": null,
+        "node_id": null,
+        "symbol": null,
+        "scaling": null,
+        "analog_input": {
+          "raw_min": 0.0,
+          "raw_max": 27648.0,
+          "open_circuit_raw": 32767.0,
+          "short_circuit_raw": 32767.0
+        },
+        "invert": false,
+        "bad_raw": null
+      }
+    ]
+  }
+}

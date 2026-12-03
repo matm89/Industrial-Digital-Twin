@@ -11,6 +11,19 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 - Probar contra OpenPLC y un S7-1500 real; OPC UA con certificados y suscripciones.
 - Sensores de operador/conexión y sensores sin equipo desde la UI (los forzados ya están); importador de P&ID (derivaciones en T).
 
+## [0.16.0] - 2026-12-03
+
+### Cambiado
+- Una **entrada analógica de planta ya no mide un equipo**: es un componente en sí, con su propio
+  valor de proceso simulado (`mode` `simulated` o `curve`, sin `target`). El PLC la lee para su
+  lógica. Se crea con «+» → «Entrada analógica» dando directamente sus parámetros, y su señal sale
+  en Mapping PLC.
+- La lista de Equipos muestra solo esas entradas de planta. Los sensores que miden un equipo vuelven
+  a gestionarse en la pestaña Sensores de ese equipo, y su crudo y fallos se editan en Mapping PLC.
+- Cualquier tipo de transmisor salvo `UT` puede ir sin `target`. Sin `target`, `mode=process` se
+  rechaza, también al forzar en caliente, y no se avisa de `sensor_simulated` ni `sensor_curve`.
+- Tests: 653 → 657.
+
 ## [0.15.0] - 2026-12-03
 
 ### Añadido

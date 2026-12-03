@@ -134,9 +134,9 @@ def _validate_sensors(
 
     for s in plant.sensors:
         path = f"sensors.{s.id}"
-        if s.mode == "simulated":
+        if s.mode == "simulated" and s.target is not None:  # en una entrada de planta es lo normal
             warn("sensor_simulated", f"{s.id} está en modo simulado ({s.simulated_value})", path)
-        if s.mode == "curve":
+        if s.mode == "curve" and s.target is not None:
             warn("sensor_curve", f"{s.id} sigue una curva simulada", path)
         if s.curve is not None:
             for cond in (s.curve.start_when, s.curve.stop_when):

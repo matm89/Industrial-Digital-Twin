@@ -15,8 +15,8 @@ import type { Component, Json, SensorKindInfo } from "./types";
 type Obj = Record<string, Json | undefined>;
 
 /** Campos de cada tipo de sensor que tienen sentido para el equipo y el modo elegidos. */
-function visibleKeys(digital: boolean, kind: string, comp: Component, d: Draft): string[] {
-  const pressureOnCompressor = comp.kind === "compressor" && ["PT", "PSH", "PSL"].includes(kind);
+function visibleKeys(digital: boolean, kind: string, comp: Component | undefined, d: Draft): string[] {
+  const pressureOnCompressor = comp?.kind === "compressor" && ["PT", "PSH", "PSL"].includes(kind);
   if (digital) {
     return [
       "id", "name", "tag", "kind",
@@ -29,7 +29,7 @@ function visibleKeys(digital: boolean, kind: string, comp: Component, d: Draft):
   return [
     "id", "name", "tag", "kind",
     ...(pressureOnCompressor ? ["port"] : []),
-    ...(kind === "AI" ? ["source_variable", "gain", "bias", "unit_label"] : []),
+    ...(kind === "AI" ? (comp ? ["source_variable", "gain", "bias", "unit_label"] : ["unit_label"]) : []),
     ...(kind === "UT" ? ["mount_height_m"] : []),
     "signal", "range_min", "range_max", "offset", "noise_std", "time_constant_s", "fault", "mode",
     ...(d.mode === "simulated" ? ["simulated_value"] : []),
@@ -39,13 +39,15 @@ function visibleKeys(digital: boolean, kind: string, comp: Component, d: Draft):
   ];
 }
 
-function fluidOf(c: Component): string | undefined {
+function fluidOf(c: Component | undefined): string | undefined {
+  if (!c) return undefined;
   if (c.kind === "water_tank") return "water";
   return (c.gas ?? c.fluid ?? c.fluid_type) as string | undefined;
 }
 
 export function SensorDialog(props: {
-  component: Component;
+  /** Equipo medido; sin él es una entrada analógica de planta con valor de proceso simulado. */
+  component?: Component;
   existing?: { digital: boolean; sensor: Obj };
   schemas: Schemas;
   /** Alta desde la lista de Equipos: solo entrada analógica (transmisor). */
@@ -79,7 +81,8 @@ export function SensorDialog(props: {
     if (!kinds) return [];
     const fluid = fluidOf(comp);
     return Object.entries(digital ? kinds.d : kinds.a)
-      .filter(([, i]) => i.targets.includes(comp.kind))
+      // Sin equipo: cualquier transmisor salvo UT (necesita la altura del depósito medido).
+      .filter(([k, i]) => (comp ? i.targets.includes(comp.kind) : k !== "UT"))
       .filter(([, i]) => !i.fluids || !fluid || i.fluids.includes(fluid))
       .map(([k]) => k);
   }, [kinds, digital, comp]);
@@ -92,7 +95,8 @@ export function SensorDialog(props: {
     if (!allFields.length) return;
     setDraft((prev) => {
       if (ready && Object.keys(prev).length) return prev;
-      return toDraft(existing && existing.digital === digital ? existing.sensor : { mode: "process", line_fault: "none" }, allFields);
+      const fresh = { mode: comp ? "process" : "simulated", line_fault: "none" };
+      return toDraft(existing && existing.digital === digital ? existing.sensor : fresh, allFields);
     });
     setReady(true);
   }, [allFields, existing, digital, ready]);
@@ -151,7 +155,9 @@ export function SensorDialog(props: {
     };
   }, [digital, kindUnit]);
   const options: Record<string, string[]> = { kind: allowed, port: ["suction", "discharge"] };
-  if (kind === "AI") options.source_variable = vars[comp.kind] ?? [];
+  if (kind === "AI" && comp) options.source_variable = vars[comp.kind] ?? [];
+  // Una entrada de planta no mide ningún equipo: su valor de proceso es siempre simulado.
+  if (!comp && !digital) options.mode = ["simulated", "curve"];
 
   async function submit() {
     const { value, errors } = fromDraft(draft, fields);
@@ -159,7 +165,7 @@ export function SensorDialog(props: {
       setError(errors.join("; "));
       return;
     }
-    const body: Record<string, Json> = { ...value, target: comp.id };
+    const body: Record<string, Json> = { ...value, ...(comp ? { target: comp.id } : {}) };
     try {
       if (existing && existing.digital === digital) await api.updateSensor(digital, body);
       else await api.createSensor(digital, body);
@@ -185,8 +191,8 @@ export function SensorDialog(props: {
         existing
           ? `${existing.digital ? "Sensor" : "Entrada analógica"} ${String(existing.sensor.id)}`
           : props.analogOnly
-            ? `Nueva entrada analógica que mide ${comp.id}`
-            : `Nuevo sensor en ${comp.id}`
+            ? "Nueva entrada analógica"
+            : `Nuevo sensor en ${comp?.id ?? ""}`
       }
       onClose={props.onClose}
       footer={

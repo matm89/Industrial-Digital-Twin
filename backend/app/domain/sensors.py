@@ -112,7 +112,8 @@ class Sensor(BaseModel):
     target: str | None = Field(
         default=None,
         pattern=ID_PATTERN,
-        description="Id del componente o conexión medida (opcional solo en AI simulado)",
+        description="Id del componente o conexión medida; sin target es una entrada analógica "
+        "de planta con su propio valor de proceso simulado (mode simulated o curve)",
     )
     source_variable: str | None = Field(
         default=None, description="AI: variable de proceso del objetivo (p. ej. level, pressure)"
@@ -202,17 +203,19 @@ class Sensor(BaseModel):
                 raise ValueError("UT exige target y mount_height_m")
         elif self.mount_height_m is not None:
             raise ValueError("mount_height_m solo aplica a UT")
+        if self.target is None:
+            # Entrada analógica de planta: su valor de proceso es simulado, no mide un equipo.
+            if self.mode == "process":
+                raise ValueError(
+                    "una entrada sin target es un valor de proceso simulado: "
+                    "exige mode simulated o curve"
+                )
+            if self.source_variable is not None or self.port is not None:
+                raise ValueError("una entrada sin target no tiene source_variable ni port")
         if self.kind == "AI":
-            if self.target is None:
-                if self.mode == "process":
-                    raise ValueError("AI sin target exige mode simulated o curve")
-                if self.source_variable is not None:
-                    raise ValueError("AI sin target no tiene source_variable")
-            elif self.source_variable is None:
+            if self.target is not None and self.source_variable is None:
                 raise ValueError("AI con target exige source_variable")
         else:
-            if self.target is None:
-                raise ValueError(f"{self.kind} exige target")
             if self.source_variable is not None or self.unit_label is not None:
                 raise ValueError("source_variable y unit_label solo aplican a AI")
             if self.gain != 1.0 or self.bias != 0.0:
