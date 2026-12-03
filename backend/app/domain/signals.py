@@ -38,6 +38,10 @@ class Signal(BaseModel):
     data_type: SignalDataType
     unit: str | None = None
     description: str
+    # Solo sensores analógicos: escala (SI) y señal eléctrica, para los perfiles del mapping
+    range_min: float | None = None
+    range_max: float | None = None
+    electrical_signal: Literal["4-20mA", "0-10V"] | None = None
 
     @classmethod
     def of(cls, owner_id: str, spec: SignalSpec) -> "Signal":

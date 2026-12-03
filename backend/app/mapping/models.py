@@ -53,6 +53,58 @@ class Scaling(BaseModel):
         return self
 
 
+def _fits(plc_type: str, value: float) -> bool:
+    _, low, high = PLC_TYPES[plc_type]
+    return plc_type == "REAL" or low <= value <= high
+
+
+class AnalogProfile(BaseModel):
+    """Cómo ve un PLC concreto una entrada analógica: crudo de la escala y valores de fallo.
+
+    Se aplica a las señales que lo citan en ``analog_profile``: el crudo ``raw_min..raw_max``
+    corresponde a la escala del sensor (``range_min..range_max``). Los valores de fallo solo se
+    usan con señal 4-20 mA (en 0-10 V el PLC no distingue la rotura de un 0 V real).
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(pattern=ID_PATTERN)
+    name: str = Field(min_length=1, max_length=80)
+    plc_type: PlcType
+    raw_min: float = Field(allow_inf_nan=False, description="Crudo en el inicio de escala")
+    raw_max: float = Field(allow_inf_nan=False, description="Crudo en el fin de escala")
+    open_circuit_raw: float | None = Field(
+        default=None, allow_inf_nan=False, description="Crudo con el hilo roto (4-20 mA)"
+    )
+    short_circuit_raw: float | None = Field(
+        default=None, allow_inf_nan=False, description="Crudo en cortocircuito (4-20 mA)"
+    )
+
+    @model_validator(mode="after")
+    def _check(self) -> "AnalogProfile":
+        if self.plc_type == "BOOL":
+            raise ValueError("un perfil analógico no puede ser BOOL")
+        if self.raw_min == self.raw_max:
+            raise ValueError("raw_min y raw_max no pueden ser iguales")
+        for name in ("raw_min", "raw_max", "open_circuit_raw", "short_circuit_raw"):
+            value = getattr(self, name)
+            if value is not None and not _fits(self.plc_type, value):
+                raise ValueError(f"{name} fuera del rango de {self.plc_type}")
+        return self
+
+
+# Ejemplo editable que trae un mapping nuevo; comprobar contra el módulo real.
+S7_1500_PROFILE = AnalogProfile(
+    id="s7-1500-ai",
+    name="S7-1500 entrada analógica",
+    plc_type="INT",
+    raw_min=0,
+    raw_max=27648,
+    open_circuit_raw=32767,
+    short_circuit_raw=32767,
+)
+
+
 class SignalMapping(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -76,6 +128,11 @@ class SignalMapping(BaseModel):
     node_id: str | None = Field(default=None, min_length=1, max_length=200)
     # conversión
     scaling: Scaling | None = None
+    analog_profile: str | None = Field(
+        default=None,
+        pattern=ID_PATTERN,
+        description="Perfil de entrada analógica (escala y valores de fallo); excluye scaling",
+    )
     invert: bool = Field(default=False, description="BOOL: polaridad invertida (NA/NC)")
     bad_raw: float | None = Field(
         default=None,
@@ -107,13 +164,15 @@ class SignalMapping(BaseModel):
         if self.plc_type == "BOOL":
             if self.transport == "s7" and self.bit_offset is None:
                 raise ValueError("BOOL en s7 exige bit_offset")
-            if self.scaling is not None:
-                raise ValueError("BOOL no admite scaling")
+            if self.scaling is not None or self.analog_profile is not None:
+                raise ValueError("BOOL no admite scaling ni analog_profile")
         else:
             if self.bit_offset is not None:
                 raise ValueError("bit_offset solo aplica a BOOL")
             if self.invert:
                 raise ValueError("invert solo aplica a BOOL")
+        if self.analog_profile is not None and self.scaling is not None:
+            raise ValueError("analog_profile y scaling son excluyentes")
         if self.plc_type == "BOOL" and self.bad_raw is not None:
             raise ValueError("bad_raw no aplica a BOOL")
         if self.scaling is not None:
@@ -134,13 +193,40 @@ class MappingSet(BaseModel):
 
     schema_version: int = 1
     name: str = Field(default="Mapping", min_length=1, max_length=80)
+    analog_profiles: list[AnalogProfile] = Field(
+        default_factory=lambda: [S7_1500_PROFILE.model_copy()],
+        description="Perfiles de entrada analógica por PLC (el de S7-1500 es un ejemplo editable)",
+    )
     mappings: list[SignalMapping] = Field(default_factory=list)
 
     def get(self, signal_id: str) -> SignalMapping | None:
         return next((m for m in self.mappings if m.signal_id == signal_id), None)
 
+    def profile(self, profile_id: str) -> AnalogProfile | None:
+        return next((p for p in self.analog_profiles if p.id == profile_id), None)
+
+    @model_validator(mode="after")
+    def _check(self) -> "MappingSet":
+        ids = [p.id for p in self.analog_profiles]
+        if len(ids) != len(set(ids)):
+            raise ValueError("ids de perfil analógico duplicados")
+        for m in self.mappings:
+            if m.analog_profile is None:
+                continue
+            prof = self.profile(m.analog_profile)
+            if prof is None:
+                raise ValueError(f"{m.signal_id}: no existe el perfil {m.analog_profile}")
+            if prof.plc_type != m.plc_type:
+                raise ValueError(
+                    f"{m.signal_id}: el perfil {prof.id} es {prof.plc_type} y el mapping "
+                    f"{m.plc_type}"
+                )
+        return self
+
 
 __all__ = [
+    "S7_1500_PROFILE",
+    "AnalogProfile",
     "ID_PATTERN",
     "PLC_TYPES",
     "MappingSet",

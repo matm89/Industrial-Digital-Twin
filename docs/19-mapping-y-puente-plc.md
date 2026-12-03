@@ -61,6 +61,11 @@ Probado con límites, rango invertido y ida y vuelta.
 `GET /unmapped`, `GET /plc-types`, `PUT|DELETE /signals/{signal_id}`. Un mapping con errores
 se rechaza (`422 mapping_invalid`) y no cambia la revisión.
 
+## Perfiles de entrada analógica (v0.13.0)
+
+`analog_profiles` y `SignalMapping.analog_profile`: escala del sensor ↔ crudo del perfil y valores
+de rotura/cortocircuito por PLC. Detalle en `docs/24-tipo-de-senal-y-averias-digitales.md`.
+
 ## Pendiente
 
 - Adaptador S7comm real (python-snap7) y OPC UA (asyncua); estado `connected/degraded/…`,

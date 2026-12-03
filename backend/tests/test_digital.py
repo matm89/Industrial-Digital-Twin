@@ -9,7 +9,7 @@ from pydantic import ValidationError
 from app.domain.digital import DigitalSensor, DigitalState, step_digital
 from app.domain.digital_bank import DigitalBank
 from app.domain.plant import Plant, validate_plant
-from tests.conftest import gas_tank, water_tank
+from tests.conftest import gas_tank, valve
 
 P = "/api/v1/plant"
 
@@ -166,7 +166,7 @@ def test_bank_process_and_runtime_forcing() -> None:
     assert bank.active_forcings()["forced"] == {"psh_01": False}
     bank.set_forced("psh_01", None)
     assert bank.step(pv)["psh_01"].value
-    assert bank.active_forcings() == {"forced": {}, "line_faults": {}}
+    assert bank.active_forcings() == {"forced": {}, "faults": {}, "line_faults": {}}
 
 
 def test_bank_line_fault_and_recovery() -> None:
@@ -221,7 +221,7 @@ def test_plant_validation_of_digital_sensors() -> None:
     ok = {"components": [gas_tank("h2_01")], "digital_sensors": [dsensor()]}
     assert not codes(ok) & {"unknown_target", "unsupported_variable", "id_conflict"}
     assert "unknown_target" in codes({"digital_sensors": [dsensor()]})
-    wrong = {"components": [water_tank("h2_01")], "digital_sensors": [dsensor()]}
+    wrong = {"components": [valve("h2_01")], "digital_sensors": [dsensor()]}
     assert "unsupported_variable" in codes(wrong)
     dup = {"components": [gas_tank("h2_01")], "digital_sensors": [dsensor(), dsensor()]}
     assert "duplicate_sensor_id" in codes(dup)
@@ -243,7 +243,8 @@ def test_plant_warns_when_forced_or_faulty() -> None:
 # --- API --------------------------------------------------------------------------------
 def test_api_kinds(client: TestClient) -> None:
     kinds = client.get(f"{P}/digital-sensor-kinds").json()
-    assert set(kinds) == {"PSH", "PSL", "LSH", "LSL", "TSH", "TSL", "PB", "SS", "ES"}
+    assert set(kinds) == {"PSH", "PSL", "FSH", "FSL", "LSH", "LSL", "TSH", "TSL", "PB", "SS", "ES"}
+    assert kinds["FSH"]["unit"] == "m3/s" and kinds["FSH"]["gas_unit"] == "kg/s"
     assert kinds["PSL"]["trips_when"] == "below" and kinds["PSH"]["trips_when"] == "above"
     assert kinds["ES"]["default_contact"] == "NC" and kinds["PB"]["operator"] is True
 

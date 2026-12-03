@@ -192,7 +192,7 @@ class SimulationRunner:
         self.last = result
         self.events.extend(result.events)
         if self._bridge is not None:
-            written = self._bridge.write_feedback(result.signals)
+            written = self._bridge.write_feedback(result.signals, result.line_faults)
             self.stats.plc_issues += written.issues
         return result
 

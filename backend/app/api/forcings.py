@@ -11,7 +11,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-from app.domain.digital import DigitalLineFault
+from app.domain.digital import DigitalFault, DigitalLineFault
 from app.domain.sensors import Sensor
 from app.errors import ApiError
 from app.sim.engine import SimulationEngine, SimulationError
@@ -37,6 +37,7 @@ class AnalogForcing(BaseModel):
     kind: str
     target: str | None
     unit: str
+    signal: str
     mode: str
     simulated_value: float | None
     fault: str
@@ -52,6 +53,7 @@ class DigitalForcing(BaseModel):
     target: str | None
     is_operator: bool
     forced: bool | None
+    fault: str
     line_fault: str
     altered: bool
 
@@ -81,6 +83,7 @@ def _view(engine: SimulationEngine) -> ForcingsView:
                 kind=s.kind,
                 target=s.target,
                 unit=s.unit,
+                signal=s.signal,
                 mode=s.mode,
                 simulated_value=s.simulated_value if s.mode == "simulated" else None,
                 fault=s.fault,
@@ -90,9 +93,9 @@ def _view(engine: SimulationEngine) -> ForcingsView:
         )
     base_d = {s.id: s for s in plant.digital_sensors}
     digital = []
-    for sid, (forced, line) in engine.digital.overrides().items():
+    for sid, (forced, fault, line) in engine.digital.overrides().items():
         d = base_d[sid]
-        original = (d.forced_value if d.mode == "forced" else None, d.line_fault)
+        original = (d.forced_value if d.mode == "forced" else None, d.fault, d.line_fault)
         digital.append(
             DigitalForcing(
                 id=sid,
@@ -102,8 +105,9 @@ def _view(engine: SimulationEngine) -> ForcingsView:
                 target=d.target,
                 is_operator=d.is_operator,
                 forced=forced,
+                fault=fault,
                 line_fault=line,
-                altered=(forced, line) != original,
+                altered=(forced, fault, line) != original,
             )
         )
     n = sum(a.altered for a in analog) + sum(d.altered for d in digital)
@@ -131,6 +135,7 @@ class DigitalBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     forced: bool | None = None
+    fault: DigitalFault | None = None
     line_fault: DigitalLineFault | None = None
 
 
@@ -160,12 +165,14 @@ async def put_analog(sensor_id: str, body: AnalogBody, engine: Engine) -> Forcin
 async def put_digital(sensor_id: str, body: DigitalBody, engine: Engine) -> ForcingsView:
     fields = body.model_fields_set
     if not fields:
-        raise ApiError(422, "empty_body", "Indica forced o line_fault")
+        raise ApiError(422, "empty_body", "Indica forced, fault o line_fault")
     bank = engine.digital
     if sensor_id not in bank.overrides():
         raise ApiError(404, "sensor_not_found", f"No existe el sensor digital {sensor_id}")
     if "forced" in fields:
         bank.set_forced(sensor_id, body.forced)
+    if body.fault is not None:
+        bank.set_fault(sensor_id, body.fault)
     if body.line_fault is not None:
         bank.set_line_fault(sensor_id, body.line_fault)
     return _view(engine)

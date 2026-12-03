@@ -3,12 +3,12 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from app.domain.plant import Issue, ValidationReport, plant_signals
 from app.domain.signals import Signal
 from app.errors import ApiError
-from app.mapping.models import PLC_TYPES, MappingSet, SignalMapping
+from app.mapping.models import PLC_TYPES, AnalogProfile, MappingSet, SignalMapping
 from app.mapping.validate import validate_mapping
 from app.store import MappingStore, PlantStore
 
@@ -86,8 +86,11 @@ def plc_types() -> dict[str, dict[str, float]]:
 def upsert(signal_id: str, item: SignalMapping, store: Mappings, plants: Plants) -> MappingView:
     if item.signal_id != signal_id:
         raise ApiError(422, "id_mismatch", "El signal_id del cuerpo no coincide con el de la ruta")
-    candidate = store.get()
-    candidate.mappings = [m for m in candidate.mappings if m.signal_id != signal_id] + [item]
+    data = store.get().model_dump()
+    data["mappings"] = [m for m in data["mappings"] if m["signal_id"] != signal_id] + [
+        item.model_dump()
+    ]
+    candidate = _parse(data)
     _check(candidate, plants)
     store.replace(candidate)
     return _view(store)
@@ -101,3 +104,50 @@ def delete(signal_id: str, store: Mappings) -> Response:
     candidate.mappings = [m for m in candidate.mappings if m.signal_id != signal_id]
     store.replace(candidate)
     return Response(status_code=204)
+
+
+@router.put(
+    "/analog-profiles/{profile_id}",
+    response_model=MappingView,
+    summary="Crear o cambiar un perfil de entrada analógica",
+)
+def upsert_profile(
+    profile_id: str, item: AnalogProfile, store: Mappings, plants: Plants
+) -> MappingView:
+    if item.id != profile_id:
+        raise ApiError(422, "id_mismatch", "El id del cuerpo no coincide con el de la ruta")
+    data = store.get().model_dump()
+    data["analog_profiles"] = [p for p in data["analog_profiles"] if p["id"] != profile_id] + [
+        item.model_dump()
+    ]
+    candidate = _parse(data)
+    _check(candidate, plants)
+    store.replace(candidate)
+    return _view(store)
+
+
+@router.delete(
+    "/analog-profiles/{profile_id}", status_code=204, summary="Borrar un perfil no usado"
+)
+def delete_profile(profile_id: str, store: Mappings) -> Response:
+    current = store.get()
+    if current.profile(profile_id) is None:
+        raise ApiError(404, "profile_not_found", f"No existe el perfil {profile_id}")
+    users = [m.signal_id for m in current.mappings if m.analog_profile == profile_id]
+    if users:
+        raise ApiError(409, "profile_in_use", "Hay señales que usan el perfil", {"signals": users})
+    current.analog_profiles = [p for p in current.analog_profiles if p.id != profile_id]
+    store.replace(current)
+    return Response(status_code=204)
+
+
+def _parse(data: dict[str, object]) -> MappingSet:
+    try:
+        return MappingSet.model_validate(data)
+    except ValidationError as exc:
+        raise ApiError(
+            422,
+            "mapping_invalid",
+            "El mapping no es válido",
+            exc.errors(include_url=False, include_context=False),
+        ) from exc

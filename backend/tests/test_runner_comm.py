@@ -21,7 +21,9 @@ class ScriptedPort:
             )
         return ReadResult(values=dict(self.values))
 
-    def write_feedback(self, values: Mapping[str, Value | None]) -> WriteResult:
+    def write_feedback(
+        self, values: Mapping[str, Value | None], line_faults: Mapping[str, str] | None = None
+    ) -> WriteResult:
         self.written.append(dict(values))
         return WriteResult()
 

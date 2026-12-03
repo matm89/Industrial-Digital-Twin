@@ -23,7 +23,9 @@
    sin reconectar e integración con WinCC Unified.
 
 Hecho fuera de orden: ejecutables .exe/Linux con autoactualización desde GitHub (0.12.0,
-`docs/23-empaquetado-y-actualizacion.md`).
+`docs/23-empaquetado-y-actualizacion.md`). En 0.13.0: entradas analógicas 4-20 mA/0-10 V con
+perfiles de PLC, flujostatos y avería de bloqueo de los interruptores
+(`docs/24-tipo-de-senal-y-averias-digitales.md`).
 
 El detalle y las decisiones están en `CHANGELOG.md` y `docs/22-conectividad-plc-real.md`.
 

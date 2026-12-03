@@ -9,10 +9,16 @@ const LINE_ANALOG = ["none", "open_circuit", "short_circuit", "intermittent"];
 const LINE_DIGITAL = ["none", "open_circuit", "short_circuit"];
 const LINE_LABEL: Record<string, string> = {
   none: "sin fallo",
-  open_circuit: "línea abierta",
+  open_circuit: "hilo roto",
   short_circuit: "cortocircuito",
   intermittent: "intermitente",
 };
+const SWITCH_FAULTS: [string, string][] = [
+  ["none", "sin avería"],
+  ["stuck_inactive", "bloqueado en reposo"],
+  ["stuck_active", "bloqueado activo"],
+];
+const SIGNAL_LABEL: Record<string, string> = { "4-20mA": "4-20 mA", "0-10V": "0-10 V" };
 
 function fmt(v: number | boolean | null | undefined): string {
   if (v === null || v === undefined) return "—";
@@ -101,9 +107,18 @@ export function ForcingsPanel({ loaded, data }: { loaded: boolean; data: SimSign
                 return (
                   <tr key={s.id} className={s.altered ? "altered" : ""}>
                     <td className="mono" title={s.name}>{s.tag ?? s.id}</td>
-                    <td className="c">{s.kind}{s.unit ? ` (${s.unit})` : ""}</td>
+                    <td className="c">
+                      {s.kind}{s.unit ? ` (${s.unit})` : ""}
+                      <div className="hint">{SIGNAL_LABEL[s.signal] ?? s.signal}</div>
+                    </td>
                     <td className={`c ${reading?.quality === "bad" ? "bad" : ""}`}>
                       {reading?.quality === "bad" ? (reading.diagnostic ?? "mala") : fmt(reading?.value)}
+                      {reading?.electrical != null && (
+                        <div className="hint">
+                          {reading.electrical.toFixed(2)} {reading.electrical_unit}
+                          {reading.diagnostic?.endsWith("_undetected") ? " · rotura no detectable" : ""}
+                        </div>
+                      )}
                     </td>
                     <td className="c">
                       {s.mode === "simulated" && <span className="chip warn">forzado {fmt(s.simulated_value)}</span>}
@@ -150,7 +165,7 @@ export function ForcingsPanel({ loaded, data }: { loaded: boolean; data: SimSign
           <table className="grid">
             <thead>
               <tr>
-                <th>Sensor digital</th><th>Tipo</th><th>Condición</th><th>Forzado</th><th /><th>Línea</th>
+                <th>Sensor digital</th><th>Tipo</th><th>Proceso → bit PLC</th><th>Forzado</th><th>Avería</th><th>Línea</th>
               </tr>
             </thead>
             <tbody>
@@ -161,7 +176,10 @@ export function ForcingsPanel({ loaded, data }: { loaded: boolean; data: SimSign
                   <tr key={s.id} className={s.altered ? "altered" : ""}>
                     <td className="mono" title={s.name}>{s.tag ?? s.id}</td>
                     <td className="c">{s.kind}{s.is_operator ? " (operador)" : ""}</td>
-                    <td className="c">{fmt(reading?.value)}</td>
+                    <td className="c" title="condición real del proceso → bit que lee el PLC">
+                      {s.is_operator ? "" : `${fmt(reading?.process_condition)} → `}
+                      {fmt(reading?.value)}
+                    </td>
                     <td className="c">
                       <select
                         value={forced}
@@ -176,7 +194,11 @@ export function ForcingsPanel({ loaded, data }: { loaded: boolean; data: SimSign
                         <option value="0">forzado a 0</option>
                       </select>
                     </td>
-                    <td />
+                    <td className="c">
+                      <select value={s.fault} onChange={(e) => void run(() => api.forceDigital(s.id, { fault: e.target.value }))}>
+                        {SWITCH_FAULTS.map(([o, label]) => <option key={o} value={o}>{label}</option>)}
+                      </select>
+                    </td>
                     <td className="c">
                       <select value={s.line_fault} onChange={(e) => void run(() => api.forceDigital(s.id, { line_fault: e.target.value }))}>
                         {LINE_DIGITAL.map((o) => <option key={o} value={o}>{LINE_LABEL[o]}</option>)}

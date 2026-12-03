@@ -1,8 +1,10 @@
-"""Sensores digitales (ISA-5.1): presostatos, termostatos, interruptores de nivel y
-elementos de operador (pulsador, selector, seta de emergencia).
+"""Sensores digitales (ISA-5.1): presostatos, flujostatos, termostatos, interruptores de nivel
+y elementos de operador (pulsador, selector, seta de emergencia).
 
 Cadena de señal (en este orden):
   proceso → condición lógica con histéresis ("disparado"/"pulsado")
+          → avería del interruptor (fault: stuck_inactive no conmuta aunque llegue la
+            condición; stuck_active se queda disparado)
           → forzado (mode="forced": la condición se fija a forced_value)
           → contacto (NA: cerrado si hay condición; NC: cerrado si NO la hay)
           → línea (rotura: el PLC lee 0; cortocircuito: el PLC lee 1)
@@ -22,9 +24,10 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.domain.components import ID_PATTERN
 
-DigitalKind = Literal["PSH", "PSL", "LSH", "LSL", "TSH", "TSL", "PB", "SS", "ES"]
+DigitalKind = Literal["PSH", "PSL", "FSH", "FSL", "LSH", "LSL", "TSH", "TSL", "PB", "SS", "ES"]
 Contact = Literal["NO", "NC"]
 DigitalLineFault = Literal["none", "open_circuit", "short_circuit"]
+DigitalFault = Literal["none", "stuck_inactive", "stuck_active"]
 
 
 @dataclass(frozen=True)
@@ -35,14 +38,52 @@ class DigitalKindInfo:
     targets: frozenset[str]
     high: bool = True  # True: dispara al subir; False: al bajar
     default_contact: Contact = "NO"
+    gas_variable: str | None = None  # variable con gas (H2, aire) si difiere de la del agua
+    gas_unit: str | None = None
+
+    def variable_for(self, fluid: str | None) -> str | None:
+        if fluid is not None and fluid != "water" and self.gas_variable is not None:
+            return self.gas_variable
+        return self.variable
+
+    def unit_for(self, fluid: str | None) -> str | None:
+        if fluid is not None and fluid != "water" and self.gas_unit is not None:
+            return self.gas_unit
+        return self.unit
 
 
 KIND_INFO: dict[str, DigitalKindInfo] = {
     "PSH": DigitalKindInfo(
-        "Presostato de alta", "pressure", "Pa", frozenset({"gas_tank", "compressor"}), high=True
+        "Presostato de alta",
+        "pressure",
+        "Pa",
+        frozenset({"gas_tank", "water_tank", "compressor"}),
+        high=True,
     ),
     "PSL": DigitalKindInfo(
-        "Presostato de baja", "pressure", "Pa", frozenset({"gas_tank", "compressor"}), high=False
+        "Presostato de baja",
+        "pressure",
+        "Pa",
+        frozenset({"gas_tank", "water_tank", "compressor"}),
+        high=False,
+    ),
+    "FSH": DigitalKindInfo(
+        "Flujostato de alto caudal (agua: m3/s; gas: kg/s)",
+        "flow",
+        "m3/s",
+        frozenset({"valve", "connection"}),
+        high=True,
+        gas_variable="mass_flow",
+        gas_unit="kg/s",
+    ),
+    "FSL": DigitalKindInfo(
+        "Flujostato de bajo caudal (agua: m3/s; gas: kg/s)",
+        "flow",
+        "m3/s",
+        frozenset({"valve", "connection"}),
+        high=False,
+        gas_variable="mass_flow",
+        gas_unit="kg/s",
     ),
     "LSH": DigitalKindInfo(
         "Interruptor de nivel alto", "level", "m", frozenset({"water_tank"}), high=True
@@ -89,15 +130,20 @@ class DigitalSensor(BaseModel):
         default="process", description="forced: la condición se fija a forced_value"
     )
     forced_value: bool | None = Field(default=None, description="Condición forzada (True=disparo)")
+    fault: DigitalFault = Field(
+        default="none",
+        description="Avería del interruptor: stuck_inactive (no conmuta) o stuck_active "
+        "(se queda disparado)",
+    )
     line_fault: DigitalLineFault = Field(default="none", description="Fallo de la línea al PLC")
 
     @property
     def info(self) -> DigitalKindInfo:
         return KIND_INFO[self.kind]
 
-    @property
-    def process_key(self) -> str | None:
-        v = self.info.variable
+    def process_key(self, fluid: str | None = None) -> str | None:
+        """Clave en los valores de proceso del objetivo (el caudal depende del fluido)."""
+        v = self.info.variable_for(fluid)
         if v is None:
             return None
         return v if self.port is None else f"{self.port}_{v}"
@@ -127,7 +173,9 @@ class DigitalSensor(BaseModel):
             if self.info.unit in ("m", "K") and self.setpoint < 0:
                 raise ValueError(f"{self.kind}: setpoint no puede ser negativo")
             if self.info.unit == "Pa" and self.setpoint <= 0:
-                raise ValueError(f"{self.kind}: setpoint debe ser > 0 (Pa absolutos)")
+                raise ValueError(f"{self.kind}: setpoint debe ser > 0")
+            if self.info.variable == "flow" and self.setpoint <= 0:
+                raise ValueError(f"{self.kind}: setpoint debe ser > 0")
         if self.mode == "forced" and self.forced_value is None:
             raise ValueError("mode=forced exige forced_value")
         return self
@@ -141,10 +189,12 @@ class DigitalState:
 @dataclass(frozen=True)
 class DigitalReading:
     value: bool  # bit que ve el PLC
-    condition: bool  # condición lógica efectiva (tras forzado, antes de contacto y línea)
+    condition: bool  # condición lógica efectiva (tras avería y forzado, antes de contacto y línea)
     forced: bool = False
     line_state: Literal["ok", "open_circuit", "short_circuit"] = "ok"
     diagnostic: str | None = None
+    process_condition: bool = False  # condición real del proceso (con histéresis)
+    fault: DigitalFault = "none"
 
 
 def _process_condition(sensor: DigitalSensor, value: float, was_active: bool) -> bool:
@@ -174,16 +224,32 @@ def step_digital(
         active = _process_condition(sensor, process_value, state.active)
     new_state = DigitalState(active=active)
 
+    device = active  # lo que hace el interruptor, tras su posible avería
+    if sensor.fault == "stuck_inactive":
+        device, diagnostic = False, "stuck_inactive"
+    elif sensor.fault == "stuck_active":
+        device, diagnostic = True, "stuck_active"
+
     forced = sensor.mode == "forced"
-    condition = bool(sensor.forced_value) if forced else active
+    condition = bool(sensor.forced_value) if forced else device
     if forced:
         diagnostic = "forced"
     closed = condition if sensor.contact_type == "NO" else not condition
 
+    line: Literal["ok", "open_circuit", "short_circuit"]
     if sensor.line_fault == "open_circuit":
-        reading = DigitalReading(False, condition, forced, "open_circuit", "line_open")
+        value, line, diagnostic = False, "open_circuit", "line_open"
     elif sensor.line_fault == "short_circuit":
-        reading = DigitalReading(True, condition, forced, "short_circuit", "line_short")
+        value, line, diagnostic = True, "short_circuit", "line_short"
     else:
-        reading = DigitalReading(closed, condition, forced, "ok", diagnostic)
+        value, line = closed, "ok"
+    reading = DigitalReading(
+        value,
+        condition,
+        forced,
+        line,
+        diagnostic,
+        process_condition=active,
+        fault=sensor.fault,
+    )
     return reading, new_state

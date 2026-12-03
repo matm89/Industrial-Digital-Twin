@@ -220,8 +220,13 @@ export function SimulationPage() {
                         <tr key={id}>
                           <td className="num">{i + 1}</td>
                           <td className="mono">{id}</td>
-                          <td className="c">{fmt(v)}</td>
-                          <td className={`c ${bad ? "bad" : ""}`}>{a ? (bad ? (a.diagnostic ?? "mala") : "buena") : ""}</td>
+                          <td className="c">
+                            {fmt(v)}
+                            {a?.electrical != null && <span className="hint"> · {a.electrical.toFixed(2)} {a.electrical_unit}</span>}
+                          </td>
+                          <td className={`c ${bad ? "bad" : ""}`}>
+                            {a ? (bad ? (a.diagnostic ?? "mala") : a.diagnostic?.endsWith("_undetected") ? `buena (${a.diagnostic})` : "buena") : ""}
+                          </td>
                         </tr>
                       );
                     })}

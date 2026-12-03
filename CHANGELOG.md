@@ -15,6 +15,41 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 - Probar contra OpenPLC y un S7-1500 real; OPC UA con certificados y suscripciones.
 - Sensores de operador/conexión y sensores sin equipo desde la UI (los forzados ya están); importador de P&ID (derivaciones en T).
 
+## [0.13.0] - 2026-12-03
+
+### Añadido
+- **Tipo de señal analógica** `signal` en todos los sensores analógicos: `4-20mA` (por defecto) o
+  `0-10V`. La lectura incluye `electrical` y `electrical_unit` (mA o V, proporcional a la escala).
+  - 4-20 mA: la rotura da 0 mA y el cortocircuito 24 mA; la lectura es mala y el mapping escribe su
+    valor de fallo.
+  - 0-10 V: rotura y cortocircuito dan 0 V; el PLC lee `range_min` como valor **bueno**
+    (diagnóstico `line_open_undetected` / `line_short_undetected`).
+- **Perfiles de entrada analógica** en el mapping (`analog_profiles`): tipo PLC, crudo de la escala y
+  valores de hilo roto y cortocircuito, configurables por PLC (S7, OPC UA). Una señal con
+  `analog_profile` escala la escala del sensor ↔ el crudo del perfil y, con fallo de línea, escribe
+  el valor del perfil; su `bad_raw` propio manda. Un mapping nuevo trae el perfil «S7-1500 entrada
+  analógica» (0…27648, fallo 32767) como ejemplo editable. API
+  `PUT/DELETE /api/v1/mapping/analog-profiles/{id}` (409 `profile_in_use`).
+- **Flujostatos** `FSH`/`FSL` en válvulas y conexiones: caudal volumétrico con agua (m³/s) y másico
+  con gas (kg/s).
+- **Presostatos** `PSH`/`PSL` también en depósitos de agua.
+- **Avería de bloqueo** de los sensores digitales `fault`: `stuck_inactive` (llega la condición y no
+  conmuta) y `stuck_active` (se queda disparado). Cadena: proceso → avería → forzado → contacto NA/NC
+  → línea. La lectura lleva `process_condition` (condición real) y `fault`; aviso
+  `digital_fault_active`; forzado en caliente por `PUT /simulation/forcings/digital/{id}`.
+- FE: selector de señal y de avería en el diálogo de sensor (umbral de flujostato con selector de
+  unidad), lecturas en mA/V y «proceso → bit PLC» en Simulación, avería en Forzados, perfiles en
+  Mapping PLC (lista, alta, edición y borrado) y selector de perfil en el editor de mapping.
+- Doc `docs/24-tipo-de-senal-y-averias-digitales.md`.
+
+### Cambiado
+- Las señales de sensores analógicos (`GET /plant/signals`) incluyen `range_min`, `range_max` y
+  `electrical_signal`.
+- `MappingBridge.write_feedback(values, line_faults)` y `StepResult.line_faults`.
+- Una conexión con sensores digitales no se puede borrar (409 `connection_in_use`).
+- `PUT /mapping/signals/{id}` valida el mapping completo (perfil inexistente → 422 `mapping_invalid`).
+- Tests: 576 → 628.
+
 ## [0.12.0] - 2026-12-03
 
 ### Añadido

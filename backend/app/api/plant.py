@@ -187,7 +187,9 @@ def create_connection(connection: Connection, store: Store) -> Connection:
 def delete_connection(connection_id: str, store: Store) -> Response:
     if store.connection(connection_id) is None:
         raise ApiError(404, "connection_not_found", f"No existe la conexión {connection_id}")
-    measuring = [s.id for s in store.get().sensors if s.target == connection_id]
+    plant = store.get()
+    measuring = [s.id for s in plant.sensors if s.target == connection_id]
+    measuring += [s.id for s in plant.digital_sensors if s.target == connection_id]
     if measuring:
         raise ApiError(
             409, "connection_in_use", "La conexión tiene sensores asociados", {"sensors": measuring}
@@ -280,6 +282,8 @@ def digital_sensor_kinds() -> dict[str, dict[str, object]]:
             "description": v.description,
             "variable": v.variable,
             "unit": v.unit,
+            "gas_variable": v.gas_variable,
+            "gas_unit": v.gas_unit,
             "targets": sorted(v.targets),
             "trips_when": None if v.variable is None else ("above" if v.high else "below"),
             "default_contact": v.default_contact,

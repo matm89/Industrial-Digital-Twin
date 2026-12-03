@@ -27,6 +27,7 @@ export interface Sensor {
   tag?: string | null;
   kind: string;
   target?: string | null;
+  signal: "4-20mA" | "0-10V";
   range_min: number;
   range_max: number;
   mode: string;
@@ -39,7 +40,9 @@ export interface DigitalSensor {
   kind: string;
   target?: string | null;
   setpoint?: number | null;
+  contact?: "NO" | "NC" | null;
   mode: string;
+  fault: string;
   line_fault: string;
 }
 
@@ -71,6 +74,10 @@ export interface Signal {
   data_type: "bool" | "real";
   unit?: string | null;
   description: string;
+  // solo sensores analógicos
+  range_min?: number | null;
+  range_max?: number | null;
+  electrical_signal?: "4-20mA" | "0-10V" | null;
 }
 
 export interface Template {
@@ -94,6 +101,7 @@ export interface SignalMapping {
   bit_offset?: number | null;
   node_id?: string | null;
   scaling?: Scaling | null;
+  analog_profile?: string | null;
   invert?: boolean;
   bad_raw?: number | null;
   plc_tag?: string | null;
@@ -110,7 +118,18 @@ export interface Scaling {
 export interface MappingView {
   revision: number;
   digest: string;
-  mapping: { name: string; mappings: SignalMapping[] };
+  mapping: { name: string; analog_profiles: AnalogProfile[]; mappings: SignalMapping[] };
+}
+
+/** Cómo ve un PLC una entrada analógica: crudo de la escala y valores de fallo (4-20 mA). */
+export interface AnalogProfile {
+  id: string;
+  name: string;
+  plc_type: string;
+  raw_min: number;
+  raw_max: number;
+  open_circuit_raw: number | null;
+  short_circuit_raw: number | null;
 }
 
 export interface SimState {
@@ -132,6 +151,12 @@ export interface Reading {
   value: number | boolean | null;
   quality?: string;
   diagnostic?: string | null;
+  // analógicos: señal eléctrica (mA en 4-20 mA, V en 0-10 V)
+  electrical?: number | null;
+  electrical_unit?: string | null;
+  // digitales: condición real del proceso y avería del interruptor
+  process_condition?: boolean;
+  fault?: string;
 }
 
 export interface SimSignals {
@@ -154,6 +179,8 @@ export interface SensorKindInfo {
   unit: string | null;
   targets: string[];
   fluids?: string[] | null;
+  gas_variable?: string | null;
+  gas_unit?: string | null;
   trips_when?: "above" | "below" | null;
   default_contact?: string;
   operator?: boolean;
@@ -201,6 +228,7 @@ export interface AnalogForcing {
   kind: string;
   target: string | null;
   unit: string;
+  signal: string;
   mode: string;
   simulated_value: number | null;
   fault: string;
@@ -216,6 +244,7 @@ export interface DigitalForcing {
   target: string | null;
   is_operator: boolean;
   forced: boolean | null;
+  fault: string;
   line_fault: string;
   altered: boolean;
 }

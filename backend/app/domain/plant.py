@@ -205,6 +205,7 @@ def _validate_sensors(
 def _validate_digital(
     plant: Plant, by_id: dict[str, Component], err: Reporter, warn: Reporter
 ) -> None:
+    conn_ids = {c.id for c in plant.connections}
     for sid, n in Counter(s.id for s in plant.digital_sensors).items():
         if n > 1:
             err("duplicate_sensor_id", f"Sensor digital duplicado: {sid}", f"digital_sensors.{sid}")
@@ -212,22 +213,30 @@ def _validate_digital(
         path = f"digital_sensors.{s.id}"
         if s.mode == "forced":
             warn("digital_forced", f"{s.id} está forzado a {s.forced_value}", path)
+        if s.fault != "none":
+            warn("digital_fault_active", f"{s.id} tiene la avería {s.fault}", path)
         if s.line_fault != "none":
             warn("digital_line_fault_active", f"{s.id} tiene fallo de línea {s.line_fault}", path)
         if s.is_operator:
             continue
         assert s.target is not None
         target = by_id.get(s.target)
-        if target is None:
+        target_kind: str
+        if target is not None:
+            target_kind = target.kind
+        elif s.target in conn_ids:
+            target_kind = "connection"
+        else:
             err("unknown_target", f"{s.id} vigila un objetivo inexistente: {s.target}", path)
-        elif target.kind not in DIGITAL_KIND_INFO[s.kind].targets:
+            continue
+        if target_kind not in DIGITAL_KIND_INFO[s.kind].targets:
             err(
                 "unsupported_variable",
-                f"{s.kind} ({s.info.variable}) no se puede vigilar en {target.kind} {s.target}",
+                f"{s.kind} ({s.info.variable}) no se puede vigilar en {target_kind} {s.target}",
                 path,
             )
-        elif not _port_ok(s.port, target.kind, s.info.variable):
-            err("invalid_port", _port_message(s.id, s.port, target.kind), path)
+        elif not _port_ok(s.port, target_kind, s.info.variable):
+            err("invalid_port", _port_message(s.id, s.port, target_kind), path)
 
 
 def _validate_motors(plant: Plant, by_id: dict[str, Component], err: Reporter) -> None:
@@ -327,6 +336,9 @@ def plant_signals(plant: Plant) -> list[Signal]:
             data_type="real",
             unit=s.unit,
             description=KIND_INFO[s.kind].description,
+            range_min=s.range_min,
+            range_max=s.range_max,
+            electrical_signal=s.signal,
         )
         for s in plant.sensors
     ]

@@ -64,7 +64,18 @@ def validate_mapping(mapping: MappingSet, signals: list[Signal]) -> ValidationRe
                 f"{m.signal_id} es {sig.data_type}: no encaja con {m.plc_type}",
                 path,
             )
-        elif sig.data_type == "real" and m.plc_type != "REAL" and m.scaling is None:
+        elif m.analog_profile is not None and sig.range_min is None:
+            err(
+                "profile_needs_analog_sensor",
+                f"{m.signal_id}: un perfil analógico solo aplica a sensores analógicos",
+                path,
+            )
+        elif (
+            sig.data_type == "real"
+            and m.plc_type != "REAL"
+            and m.scaling is None
+            and m.analog_profile is None
+        ):
             err(
                 "missing_scaling",
                 f"{m.signal_id}: un tipo entero ({m.plc_type}) exige scaling",

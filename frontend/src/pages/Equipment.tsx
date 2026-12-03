@@ -260,8 +260,13 @@ function Detail(props: {
   const ports = props.types.find((t) => t.kind === c.kind)?.ports ?? [];
   const mine = signals.filter((s) => s.owner_id === c.id || s.id.startsWith(`${c.id}.`));
   const sensors = [
-    ...plant.sensors.filter((s) => s.target === c.id).map((s) => ({ ...s, setpoint: null as number | null, digital: false })),
-    ...plant.digital_sensors.filter((s) => s.target === c.id).map((s) => ({ ...s, range_min: NaN, range_max: NaN, setpoint: s.setpoint ?? null, digital: true })),
+    ...plant.sensors.filter((s) => s.target === c.id).map((s) => ({
+      ...s, setpoint: null as number | null, digital: false, detail: optionLabel("signal", s.signal),
+    })),
+    ...plant.digital_sensors.filter((s) => s.target === c.id).map((s) => ({
+      ...s, range_min: NaN, range_max: NaN, setpoint: s.setpoint ?? null, digital: true,
+      detail: [s.contact ?? "", s.fault !== "none" ? optionLabel("fault", s.fault) : ""].filter(Boolean).join(" · "),
+    })),
   ];
   const conns = plant.connections.filter(
     (k) => k.source.split(".")[0] === c.id || k.target.split(".")[0] === c.id,
@@ -387,6 +392,7 @@ function Detail(props: {
                       <td className="c" title={s.kind}>{optionLabel("kind", s.kind)}</td>
                       <td className="c">
                         {s.digital ? (s.setpoint === null ? "—" : `umbral ${s.setpoint}`) : `${s.range_min} … ${s.range_max}`}
+                        {s.detail && <div className="hint">{s.detail}</div>}
                       </td>
                       <td className="c">{s.mode}</td>
                       <td className="c">{s.line_fault}</td>

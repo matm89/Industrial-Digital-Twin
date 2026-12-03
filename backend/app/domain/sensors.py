@@ -8,7 +8,15 @@ con semilla fija, de modo que el resultado es reproducible.
 Cadena de señal (en este orden):
   proceso → transmisor (filtro 1er orden, offset, ruido, saturación, congelado)
           → valor simulado (si mode="simulated", sustituye la salida del transmisor)
-          → línea (rotura, cortocircuito, intermitente; deja la lectura sin valor y mala).
+          → señal eléctrica (4-20 mA o 0-10 V, proporcional a la escala del sensor)
+          → línea (rotura, cortocircuito, intermitente).
+
+El fallo de línea depende del tipo de señal:
+  4-20 mA: la rotura da 0 mA y el cortocircuito una corriente fuera de rango; el PLC lo
+           detecta, así que la lectura queda sin valor y mala (el mapping escribe su valor
+           de fallo).
+  0-10 V:  rotura y cortocircuito dan 0 V; el PLC no lo distingue de un valor real, así que
+           la lectura es **buena** con valor ``range_min`` (diagnóstico ``*_undetected``).
 """
 
 import math
@@ -19,6 +27,14 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.domain.components import ID_PATTERN
 from app.domain.curves import SimulatedCurve
+
+SignalType = Literal["4-20mA", "0-10V"]
+SIGNAL_SPAN: dict[str, tuple[float, float, str]] = {
+    "4-20mA": (4.0, 20.0, "mA"),
+    "0-10V": (0.0, 10.0, "V"),
+}
+OPEN_CIRCUIT_ELECTRICAL = 0.0  # mA o V: sin corriente / sin tensión
+SHORT_CIRCUIT_MA = 24.0  # corriente limitada del lazo en cortocircuito (> 22,8 mA: desbordamiento)
 
 SensorKind = Literal["LT", "PT", "TT", "FT", "MFT", "ZT", "PDT", "ST", "UT", "AI"]
 TargetKind = Literal["water_tank", "gas_tank", "valve", "motor", "compressor", "connection"]
@@ -112,6 +128,9 @@ class Sensor(BaseModel):
     port: Literal["suction", "discharge"] | None = Field(
         default=None, description="Puerto medido de un compresor (obligatorio solo con él)"
     )
+    signal: SignalType = Field(
+        default="4-20mA", description="Señal eléctrica del transmisor: 4-20mA o 0-10V"
+    )
     range_min: float = Field(allow_inf_nan=False, description="Inicio de escala (unidad SI)")
     range_max: float = Field(allow_inf_nan=False, description="Fin de escala (unidad SI)")
     offset: float = Field(default=0.0, allow_inf_nan=False, description="Error de cero (unidad SI)")
@@ -144,6 +163,16 @@ class Sensor(BaseModel):
     def process_key(self) -> str:
         """Clave en los valores de proceso del objetivo (con puerto: p. ej. discharge_pressure)."""
         return self.variable if self.port is None else f"{self.port}_{self.variable}"
+
+    @property
+    def electrical_unit(self) -> str:
+        return SIGNAL_SPAN[self.signal][2]
+
+    def to_electrical(self, value: float) -> float:
+        """Valor (SI, dentro de la escala) → mA o V de la señal."""
+        low, high, _ = SIGNAL_SPAN[self.signal]
+        fraction = (value - self.range_min) / (self.range_max - self.range_min)
+        return low + (high - low) * fraction
 
     @property
     def unit(self) -> str:
@@ -228,6 +257,8 @@ class SensorReading:
     diagnostic: str | None  # "frozen" | "simulated" | "open_circuit" | "short_circuit" | ...
     line_state: LineState = "ok"
     simulated: bool = False  # la salida del transmisor está forzada
+    electrical: float | None = None  # mA (4-20 mA) o V (0-10 V); None sin medida
+    electrical_unit: str | None = None
 
 
 def _line_state(sensor: Sensor, elapsed_s: float) -> LineState:
@@ -304,7 +335,23 @@ def step_sensor(
         elapsed_s=state.elapsed_s + dt_s,
     )
 
+    unit = sensor.electrical_unit
     line = _line_state(sensor, state.elapsed_s)
     if line != "ok":
-        return SensorReading(None, "bad", False, line, line, simulated), new_state
-    return SensorReading(out, "good", saturated, diagnostic, "ok", simulated), new_state
+        if sensor.signal == "0-10V":
+            # 0 V: el PLC ve el inicio de escala como un valor bueno, sin aviso.
+            return SensorReading(
+                sensor.range_min,
+                "good",
+                False,
+                f"line_{'open' if line == 'open_circuit' else 'short'}_undetected",
+                line,
+                simulated,
+                OPEN_CIRCUIT_ELECTRICAL,
+                unit,
+            ), new_state
+        current = OPEN_CIRCUIT_ELECTRICAL if line == "open_circuit" else SHORT_CIRCUIT_MA
+        return SensorReading(None, "bad", False, line, line, simulated, current, unit), new_state
+    return SensorReading(
+        out, "good", saturated, diagnostic, "ok", simulated, sensor.to_electrical(out), unit
+    ), new_state

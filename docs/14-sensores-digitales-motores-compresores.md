@@ -1,7 +1,7 @@
 # 14 · Sensores digitales, motores y compresores
 
 ## Sensores digitales (`digital_sensors` en la planta)
-Tipos (ISA-5.1): `PSH/PSL` (presostato alta/baja, gas_tank, Pa abs), `LSH/LSL` (nivel, water_tank, m), `TSH/TSL` (termostato, gas_tank, K) y elementos de operador `PB` (pulsador), `SS` (selector) y `ES` (seta de emergencia, contacto NC por defecto).
+Tipos (ISA-5.1): `PSH/PSL` (presostato alta/baja, gas_tank, compresor y water_tank), `FSH/FSL` (flujostato, válvula o conexión; desde v0.13.0, ver doc 24), `LSH/LSL` (nivel, water_tank, m), `TSH/TSL` (termostato, gas_tank, K) y elementos de operador `PB` (pulsador), `SS` (selector) y `ES` (seta de emergencia, contacto NC por defecto).
 
 Cadena de señal: proceso → **condición** con histéresis → **forzado** → **contacto** (NA: cerrado si hay condición; NC: cerrado si no la hay) → **línea** → bit del PLC.
 

@@ -23,7 +23,7 @@ function visibleKeys(digital: boolean, kind: string, comp: Component, d: Draft):
       ...(pressureOnCompressor ? ["port"] : []),
       "setpoint", "hysteresis", "contact", "mode",
       ...(d.mode === "forced" ? ["forced_value"] : []),
-      "line_fault",
+      "fault", "line_fault",
     ];
   }
   return [
@@ -31,7 +31,7 @@ function visibleKeys(digital: boolean, kind: string, comp: Component, d: Draft):
     ...(pressureOnCompressor ? ["port"] : []),
     ...(kind === "AI" ? ["source_variable", "gain", "bias", "unit_label"] : []),
     ...(kind === "UT" ? ["mount_height_m"] : []),
-    "range_min", "range_max", "offset", "noise_std", "time_constant_s", "fault", "mode",
+    "signal", "range_min", "range_max", "offset", "noise_std", "time_constant_s", "fault", "mode",
     ...(d.mode === "simulated" ? ["simulated_value"] : []),
     ...(d.mode === "curve" ? ["curve"] : []),
     "line_fault",
@@ -130,10 +130,15 @@ export function SensorDialog(props: {
     .map((k) => allFields.find((f) => f.key === k))
     .filter((f): f is Field => f !== undefined);
   const kindInfo = (digital ? kinds?.d : kinds?.a)?.[kind];
-  // Escala, offset, ruido y valor forzado van en la unidad SI del tipo de sensor.
-  const sensorUnits = useMemo(() => {
-    const si = !digital && kindInfo?.unit ? kindInfo.unit : "";
+  const fluid = fluidOf(comp);
+  // Con gas, los flujostatos vigilan el caudal másico (kg/s) en lugar del volumétrico.
+  const kindUnit =
+    kindInfo?.gas_unit && fluid && fluid !== "water" ? kindInfo.gas_unit : kindInfo?.unit ?? "";
+  // Escala, offset, ruido, valor forzado y umbrales van en la unidad SI del tipo de sensor.
+  const sensorUnits = useMemo((): Record<string, { si: string; delta?: boolean }> | undefined => {
+    const si = kindUnit;
     if (!si) return undefined;
+    if (digital) return { setpoint: { si }, hysteresis: { si, delta: true } };
     return {
       range_min: { si },
       range_max: { si },
@@ -141,7 +146,7 @@ export function SensorDialog(props: {
       offset: { si, delta: true },
       noise_std: { si, delta: true },
     };
-  }, [digital, kindInfo?.unit]);
+  }, [digital, kindUnit]);
   const options: Record<string, string[]> = { kind: allowed, port: ["suction", "discharge"] };
   if (kind === "AI") options.source_variable = vars[comp.kind] ?? [];
 
@@ -208,7 +213,7 @@ export function SensorDialog(props: {
       {kindInfo && (
         <p className="hint" style={{ marginTop: 0 }}>
           {kindInfo.description}
-          {kindInfo.unit ? ` · unidad SI: ${kindInfo.unit}` : ""}
+          {kindUnit ? ` · unidad SI: ${kindUnit}` : ""}
         </p>
       )}
       {ready && (

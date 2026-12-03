@@ -26,7 +26,11 @@ class PlcPort(Protocol):
 
     def read_commands(self) -> ReadResult: ...
 
-    def write_feedback(self, values: Mapping[str, Value | None]) -> WriteResult: ...
+    def write_feedback(
+        self,
+        values: Mapping[str, Value | None],
+        line_faults: Mapping[str, str] | None = None,
+    ) -> WriteResult: ...
 
 
 @dataclass
@@ -52,6 +56,7 @@ class _Shared:
     snapshot: ReadResult | None = None
     snapshot_at: float = 0.0
     pending: dict[str, Value | None] | None = None
+    pending_faults: dict[str, str] = field(default_factory=dict)
     last_write: WriteResult = field(default_factory=WriteResult)
     cycles: int = 0
     cycle_ms: float | None = None
@@ -97,10 +102,15 @@ class PlcLink:
             values=dict(snap.values), issues=list(snap.issues), comm_lost=set(snap.comm_lost)
         )
 
-    def write_feedback(self, values: Mapping[str, Value | None]) -> WriteResult:
+    def write_feedback(
+        self,
+        values: Mapping[str, Value | None],
+        line_faults: Mapping[str, str] | None = None,
+    ) -> WriteResult:
         """Deja las medidas en el buzón; devuelve el resultado de la última pasada del hilo."""
         with self._lock:
             self._shared.pending = dict(values)
+            self._shared.pending_faults = dict(line_faults or {})
             last = self._shared.last_write
         return WriteResult(
             written=list(last.written),
@@ -118,7 +128,8 @@ class PlcLink:
             self._shared.snapshot = read
             self._shared.snapshot_at = self._clock()
             pending, self._shared.pending = self._shared.pending, None
-        write = self._bridge.write_feedback(pending) if pending is not None else None
+            faults = self._shared.pending_faults
+        write = self._bridge.write_feedback(pending, faults) if pending is not None else None
         with self._lock:
             if write is not None:
                 self._shared.last_write = write

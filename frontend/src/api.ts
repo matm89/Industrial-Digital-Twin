@@ -2,6 +2,7 @@ import type {
   ComponentType,
   Connection,
   MappingView,
+  AnalogProfile,
   SignalMapping,
   Plant,
   Signal,
@@ -88,6 +89,10 @@ export const api = {
     request<MappingView>("PUT", `/mapping/signals/${encodeURIComponent(m.signal_id)}`, m),
   deleteMapping: (signalId: string) =>
     request<void>("DELETE", `/mapping/signals/${encodeURIComponent(signalId)}`),
+  saveProfile: (p: AnalogProfile) =>
+    request<MappingView>("PUT", `/mapping/analog-profiles/${encodeURIComponent(p.id)}`, p),
+  deleteProfile: (id: string) =>
+    request<void>("DELETE", `/mapping/analog-profiles/${encodeURIComponent(id)}`),
   mappingValidation: () => request<ValidationReport>("GET", "/mapping/validate"),
   plc: () => request<PlcStatus>("GET", "/plc"),
   plcConfig: () => request<PlcSettings>("GET", "/plc/config"),
@@ -110,7 +115,7 @@ export const api = {
     id: string,
     body: { simulated_value?: number | null; fault?: string; line_fault?: string },
   ) => request<ForcingsView>("PUT", `/simulation/forcings/analog/${encodeURIComponent(id)}`, body),
-  forceDigital: (id: string, body: { forced?: boolean | null; line_fault?: string }) =>
+  forceDigital: (id: string, body: { forced?: boolean | null; fault?: string; line_fault?: string }) =>
     request<ForcingsView>("PUT", `/simulation/forcings/digital/${encodeURIComponent(id)}`, body),
   clearForcings: () => request<ForcingsView>("POST", "/simulation/forcings/clear"),
 };

@@ -112,6 +112,15 @@ class StepResult:
     events: list[SimEvent]
     metrics: StepMetrics
 
+    @property
+    def line_faults(self) -> dict[str, str]:
+        """Medidas analógicas malas por la línea (rotura/cortocircuito), para el mapping."""
+        return {
+            sid: r.line_state
+            for sid, r in self.analog.items()
+            if r.quality == "bad" and r.line_state != "ok"
+        }
+
 
 class SimSnapshot(BaseModel):
     """Estado dinámico serializable (``get_state``)."""

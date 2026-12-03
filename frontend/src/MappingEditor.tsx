@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api, describeError } from "./api";
 import { Filter, Message, Modal } from "./components";
-import type { Scaling, Signal, SignalMapping } from "./types";
+import type { AnalogProfile, Scaling, Signal, SignalMapping } from "./types";
 
 const REAL_TYPES = ["REAL", "INT", "UINT", "WORD", "DINT", "UDINT", "DWORD", "BYTE"];
 
@@ -12,14 +12,20 @@ function numberOrNull(text: string): number | null {
 export function MappingEditor(props: {
   signal: Signal;
   current?: SignalMapping;
+  profiles: AnalogProfile[];
   onClose: () => void;
   onSaved: () => void | Promise<void>;
 }) {
-  const { signal, current } = props;
+  const { signal, current, profiles } = props;
   const isBool = signal.data_type === "bool";
   const command = signal.direction === "command";
+  const analogSensor = signal.range_min != null && signal.range_max != null;
+  const [profileId, setProfileId] = useState<string>(
+    current?.analog_profile ?? (analogSensor && !current && profiles.length ? profiles[0].id : ""),
+  );
+  const profile = analogSensor ? profiles.find((p) => p.id === profileId) : undefined;
   const [transport, setTransport] = useState<"s7" | "opcua">(current?.transport ?? "s7");
-  const [plcType, setPlcType] = useState(current?.plc_type ?? (isBool ? "BOOL" : "REAL"));
+  const [plcTypeManual, setPlcType] = useState(current?.plc_type ?? (isBool ? "BOOL" : "REAL"));
   const [enabled, setEnabled] = useState(current?.enabled ?? true);
   const [access, setAccess] = useState(current?.access ?? "read_only");
   const [area, setArea] = useState(current?.area ?? "M");
@@ -40,9 +46,10 @@ export function MappingEditor(props: {
   const [badRaw, setBadRaw] = useState(current?.bad_raw == null ? "" : String(current.bad_raw));
   const [error, setError] = useState<string | null>(null);
 
+  const plcType = profile ? profile.plc_type : plcTypeManual;
   const isReal = !isBool;
-  const scalingRequired = isReal && plcType !== "REAL";
-  const withScaling = isReal && (scalingRequired || useScaling);
+  const scalingRequired = isReal && !profile && plcType !== "REAL";
+  const withScaling = isReal && !profile && (scalingRequired || useScaling);
 
   function build(): SignalMapping | string {
     const base: SignalMapping = {
@@ -70,6 +77,7 @@ export function MappingEditor(props: {
       if (isBool) base.bit_offset = numberOrNull(bit) ?? 0;
     }
     if (isBool) base.invert = invert;
+    if (profile) base.analog_profile = profile.id;
     if (withScaling) {
       const vals = [sc.si_min, sc.si_max, sc.raw_min, sc.raw_max].map(numberOrNull);
       if (vals.some((v) => v === null)) return "Completa el escalado (SI y crudo, mínimo y máximo)";
@@ -131,8 +139,25 @@ export function MappingEditor(props: {
           <option value="opcua">OPC UA</option>
         </select>
       </Filter>
+      {analogSensor && (
+        <Filter label="Perfil analógico">
+          <select value={profileId} onChange={(e) => setProfileId(e.target.value)}>
+            <option value="">Escalado manual</option>
+            {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        </Filter>
+      )}
+      {profile && signal.range_min != null && (
+        <p className="hint">
+          Señal {signal.electrical_signal === "0-10V" ? "0-10 V" : "4-20 mA"} · escala {signal.range_min} … {signal.range_max}{" "}
+          {signal.unit} ↔ crudo {profile.raw_min} … {profile.raw_max} ({profile.plc_type}).{" "}
+          {signal.electrical_signal === "0-10V"
+            ? "Con 0-10 V la rotura no se detecta: el PLC lee el inicio de escala."
+            : `Hilo roto → ${profile.open_circuit_raw ?? "no escribe"} · cortocircuito → ${profile.short_circuit_raw ?? "no escribe"}.`}
+        </p>
+      )}
       <Filter label="Tipo PLC">
-        <select value={plcType} onChange={(e) => setPlcType(e.target.value)} disabled={isBool}>
+        <select value={plcType} onChange={(e) => setPlcType(e.target.value)} disabled={isBool || Boolean(profile)}>
           {(isBool ? ["BOOL"] : REAL_TYPES).map((t) => <option key={t}>{t}</option>)}
         </select>
       </Filter>
@@ -157,7 +182,7 @@ export function MappingEditor(props: {
           <input type="checkbox" checked={invert} onChange={(e) => setInvert(e.target.checked)} /> Polaridad invertida (NC)
         </label>
       )}
-      {isReal && !scalingRequired && (
+      {isReal && !profile && !scalingRequired && (
         <label className="hint">
           <input type="checkbox" checked={useScaling} onChange={(e) => setUseScaling(e.target.checked)} /> Aplicar escalado
         </label>
@@ -172,13 +197,15 @@ export function MappingEditor(props: {
             <input type="checkbox" checked={sc.clamp} onChange={(e) => setSc({ ...sc, clamp: e.target.checked })} /> Saturar al rango
           </label>
           <p className="hint">
-            Unidad SI interna de la señal: <b>{signal.unit ?? "—"}</b>. Ejemplo típico de entrada analógica
-            Siemens: crudo 0 … 27648.
+            Unidad SI interna de la señal: <b>{signal.unit ?? "—"}</b>. Para entradas analógicas de un PLC
+            concreto, mejor un perfil: se edita una vez para todas las señales.
           </p>
         </>
       )}
       {isReal && !command && (
-        <Filter label="Crudo si mala">{num(badRaw, setBadRaw, "vacío = no escribir")}</Filter>
+        <Filter label="Crudo si mala">
+          {num(badRaw, setBadRaw, profile ? "vacío = valores del perfil" : "vacío = no escribir")}
+        </Filter>
       )}
       {!command && (
         <Filter label="Escritura">
