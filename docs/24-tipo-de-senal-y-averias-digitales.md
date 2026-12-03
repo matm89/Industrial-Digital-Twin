@@ -40,8 +40,14 @@ Hay dos tipos de sensor:
   valor de proceso simulado, fijo (`mode=simulated`) o con curva (`mode=curve`). El PLC las lee
   para su lógica, por ejemplo para abrir una válvula según ese valor.
   - Aparecen en la lista de Equipos con el tipo «Entrada analógica».
-  - Se crean con «+» → «Entrada analógica», dando directamente sus parámetros: transmisor, señal
-    4-20 mA o 0-10 V, escala y valor o curva.
+  - Se crean como los demás componentes: «+» → plantilla «Entrada analógica» → ID, Tipo
+    (presión, caudal, nivel…) y Nombre. `POST /api/v1/plant/analog-inputs` (`{id, kind, name?}`)
+    la crea con la escala inicial del tipo (`KindInfo.default_range`; p. ej. PT 0…10 bar) en modo
+    `simulated` con el valor en el inicio de escala. Los parámetros del tipo elegido (señal, escala,
+    valor o curva, fallos) se ajustan después en su ficha. El tipo no se cambia una vez creada.
+  - Errores del alta: 409 `sensor_exists` o `component_exists` si el id ya se usa; 422
+    `not_a_plant_input` para `UT`; 422 `unknown_kind`.
+  - `GET /plant/sensor-kinds` indica `plant_input` y `default_range` de cada tipo.
   - Su señal aparece en Mapping PLC en cuanto se crean.
 
 Reglas del modelo para una entrada sin `target`:
@@ -54,7 +60,7 @@ La ficha de una entrada tiene estas pestañas:
 
 | Pestaña | Contenido |
 |---|---|
-| Parámetros | Transmisor, señal y escala |
+| Parámetros | Tipo, señal y escala (sin `tag`: el ID hace de tag de instrumento) |
 | PLC | Dirección, crudo y valores de fallo |
 | Simulación | Modo, valor simulado, curva y fallos |
 | Señales | La señal que va al PLC |

@@ -11,6 +11,23 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 - Probar contra OpenPLC y un S7-1500 real; OPC UA con certificados y suscripciones.
 - Sensores de operador/conexión y sensores sin equipo desde la UI (los forzados ya están); importador de P&ID (derivaciones en T).
 
+## [0.17.0] - 2026-12-03
+
+### Cambiado
+- Alta de una entrada analógica igual que la de los demás componentes: plantilla «Entrada
+  analógica» → ID, Tipo y Nombre. Se crea con la escala inicial del tipo y un valor simulado, y
+  los parámetros se ajustan después en su ficha, según el tipo elegido.
+- Nuevo `POST /api/v1/plant/analog-inputs` (`{id, kind, name?}`); `KindInfo.default_range`;
+  `GET /plant/sensor-kinds` añade `plant_input` y `default_range`.
+- Plantilla con el nombre «Entrada analógica», sin más texto.
+- Tests: 657 → 669.
+
+### Eliminado
+- El campo `tag` de los sensores analógicos (el ID hace de tag de instrumento), también en la vista
+  de forzados.
+- El diálogo de alta en dos pasos de la entrada analógica y su botón «Eliminar» dentro del
+  diálogo de edición; se borra desde la ficha, que también quita su mapping.
+
 ## [0.16.0] - 2026-12-03
 
 ### Cambiado

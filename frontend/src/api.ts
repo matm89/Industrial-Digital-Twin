@@ -65,6 +65,8 @@ export const api = {
     }),
   updateComponent: (c: Component) =>
     request<Component>("PUT", `/plant/components/${encodeURIComponent(c.id)}`, c),
+  addAnalogInput: (id: string, kind: string, name?: string) =>
+    request<Record<string, Json>>("POST", "/plant/analog-inputs", { id, kind, ...(name ? { name } : {}) }),
   sensorKinds: () => request<Record<string, SensorKindInfo>>("GET", "/plant/sensor-kinds"),
   digitalSensorKinds: () =>
     request<Record<string, SensorKindInfo>>("GET", "/plant/digital-sensor-kinds"),

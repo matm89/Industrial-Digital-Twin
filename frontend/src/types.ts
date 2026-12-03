@@ -180,6 +180,8 @@ export interface SensorKindInfo {
   targets: string[];
   fluids?: string[] | null;
   gas_variable?: string | null;
+  plant_input?: boolean;
+  default_range?: [number, number] | null;
   gas_unit?: string | null;
   trips_when?: "above" | "below" | null;
   default_contact?: string;
@@ -225,7 +227,6 @@ export interface PlcConnectResult {
 export interface AnalogForcing {
   id: string;
   name: string;
-  tag: string | null;
   kind: string;
   target: string | null;
   unit: string;

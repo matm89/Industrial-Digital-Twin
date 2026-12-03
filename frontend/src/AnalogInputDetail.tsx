@@ -12,7 +12,7 @@ type Obj = Record<string, Json | undefined>;
 
 // Qué campos del transmisor van en cada pestaña.
 const PARAM_KEYS = [
-  "tag", "kind", "unit_label", "signal", "range_min", "range_max", "offset", "noise_std", "time_constant_s",
+  "kind", "unit_label", "signal", "range_min", "range_max", "offset", "noise_std", "time_constant_s",
 ];
 const SIM_KEYS = [
   "mode", "simulated_value", "curve", "fault", "line_fault", "intermittent_period_s",

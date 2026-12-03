@@ -33,7 +33,6 @@ Engine = Annotated[SimulationEngine, Depends(get_engine)]
 class AnalogForcing(BaseModel):
     id: str
     name: str
-    tag: str | None
     kind: str
     target: str | None
     unit: str
@@ -79,7 +78,6 @@ def _view(engine: SimulationEngine) -> ForcingsView:
             AnalogForcing(
                 id=s.id,
                 name=s.name,
-                tag=s.tag,
                 kind=s.kind,
                 target=s.target,
                 unit=s.unit,

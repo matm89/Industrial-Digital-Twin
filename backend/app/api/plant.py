@@ -16,7 +16,7 @@ from app.domain.plant import (
     plant_signals,
     validate_plant,
 )
-from app.domain.sensors import KIND_INFO, Sensor
+from app.domain.sensors import KIND_INFO, Sensor, plant_input
 from app.domain.signals import Signal
 from app.domain.templates import instantiate
 from app.errors import ApiError
@@ -212,9 +212,39 @@ def sensor_kinds() -> dict[str, dict[str, object]]:
             "unit": v.unit,
             "targets": sorted(v.targets),
             "fluids": sorted(v.fluids) if v.fluids is not None else None,
+            "plant_input": v.default_range is not None,
+            "default_range": list(v.default_range) if v.default_range is not None else None,
         }
         for k, v in KIND_INFO.items()
     }
+
+
+class NewAnalogInput(BaseModel):
+    """Alta de una entrada analógica de planta: como los demás componentes, id, tipo y nombre."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(pattern=ID_PATTERN)
+    kind: str
+    name: str | None = Field(default=None, max_length=80)
+
+
+@router.post(
+    "/analog-inputs",
+    response_model=Sensor,
+    status_code=201,
+    summary="Crear una entrada analógica de planta (escala inicial del tipo, valor simulado)",
+)
+def create_analog_input(body: NewAnalogInput, store: Store) -> Sensor:
+    if body.kind not in KIND_INFO:
+        raise ApiError(422, "unknown_kind", f"Tipo de transmisor desconocido: {body.kind}")
+    if any(c.id == body.id for c in store.get().components):
+        raise ApiError(409, "component_exists", f"Ya existe un equipo con id {body.id}")
+    try:
+        sensor = plant_input(body.id, body.kind, (body.name or "").strip() or None)
+    except ValueError as exc:
+        raise ApiError(422, "not_a_plant_input", str(exc)) from exc
+    return create_sensor(sensor, store)
 
 
 @router.get("/process-variables", summary="Variables de proceso que publica cada tipo de equipo")

@@ -1,7 +1,7 @@
 """Instrumentos de campo (ISA-5.1): transmisores analógicos vinculados a un componente.
 
 Unidades SI internas; la conversión a unidades de ingeniería/PLC vive en el mapping.
-El tag ISA (p. ej. "PT-101") es una etiqueta de instrumento, no un tag del PLC.
+El id hace de tag de instrumento (p. ej. "03-PT-101"); no es un tag del PLC.
 La medida es una función pura: el ruido llega como muestra N(0,1) generada por el motor
 con semilla fija, de modo que el resultado es reproducible.
 
@@ -21,7 +21,7 @@ El fallo de línea depende del tipo de señal:
 
 import math
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -47,24 +47,36 @@ class KindInfo:
     targets: frozenset[str]
     description: str
     fluids: frozenset[str] | None = None  # None = cualquier fluido
+    # Escala inicial (SI) al crear una entrada analógica de planta; None = no admite ir sin target
+    default_range: tuple[float, float] | None = None
 
 
 KIND_INFO: dict[str, KindInfo] = {
-    "LT": KindInfo("level", "m", frozenset({"water_tank"}), "Transmisor de nivel"),
+    "LT": KindInfo(
+        "level", "m", frozenset({"water_tank"}), "Transmisor de nivel", default_range=(0.0, 2.0)
+    ),
     "PT": KindInfo(
         "pressure",
         "Pa",
         frozenset({"gas_tank", "water_tank", "compressor"}),
         "Transmisor de presión (gas: absoluta; agua: manométrica en el fondo; en un compresor, "
         "aspiración o descarga según `port`)",
+        default_range=(0.0, 1_000_000.0),
     ),
-    "TT": KindInfo("temperature", "K", frozenset({"gas_tank"}), "Transmisor de temperatura"),
+    "TT": KindInfo(
+        "temperature",
+        "K",
+        frozenset({"gas_tank"}),
+        "Transmisor de temperatura",
+        default_range=(273.15, 373.15),
+    ),
     "FT": KindInfo(
         "flow",
         "m3/s",
         frozenset({"valve", "connection"}),
         "Transmisor de caudal volumétrico (líquidos)",
         frozenset({"water"}),
+        default_range=(0.0, 0.01),
     ),
     "MFT": KindInfo(
         "mass_flow",
@@ -72,13 +84,21 @@ KIND_INFO: dict[str, KindInfo] = {
         frozenset({"valve", "connection"}),
         "Transmisor de caudal másico (gases: H2, aire)",
         frozenset({"h2", "air"}),
+        default_range=(0.0, 0.1),
     ),
-    "ZT": KindInfo("position", "fraction", frozenset({"valve"}), "Posición de válvula (0..1)"),
+    "ZT": KindInfo(
+        "position",
+        "fraction",
+        frozenset({"valve"}),
+        "Posición de válvula (0..1)",
+        default_range=(0.0, 1.0),
+    ),
     "ST": KindInfo(
         "speed_fraction",
         "fraction",
         frozenset({"motor", "compressor"}),
         "Transmisor de velocidad (fracción de la nominal, 0..1)",
+        default_range=(0.0, 1.0),
     ),
     "UT": KindInfo(
         "level",
@@ -92,14 +112,34 @@ KIND_INFO: dict[str, KindInfo] = {
         frozenset({"water_tank", "gas_tank", "valve", "motor", "compressor", "connection"}),
         "Entrada analógica genérica: señal simulada/curva, o una variable de proceso con "
         "ganancia y desplazamiento (valor = gain·x + bias) en la unidad que defina el usuario",
+        default_range=(0.0, 100.0),
     ),
     "PDT": KindInfo(
         "differential_pressure",
         "Pa",
         frozenset({"valve"}),
         "Presión diferencial a través de la válvula",
+        default_range=(0.0, 100_000.0),
     ),
 }
+
+
+def plant_input(sensor_id: str, kind: str, name: str | None = None) -> "Sensor":
+    """Entrada analógica de planta recién creada: escala inicial del tipo y valor simulado en su
+    inicio de escala. Los parámetros se ajustan después."""
+    info = KIND_INFO[kind]
+    if info.default_range is None:
+        raise ValueError(f"{kind} no puede ser una entrada de planta (necesita medir un equipo)")
+    low, high = info.default_range
+    return Sensor(
+        id=sensor_id,
+        name=name or sensor_id,
+        kind=cast(SensorKind, kind),
+        range_min=low,
+        range_max=high,
+        mode="simulated",
+        simulated_value=low,
+    )
 
 
 class Sensor(BaseModel):
@@ -107,7 +147,6 @@ class Sensor(BaseModel):
 
     id: str = Field(pattern=ID_PATTERN)
     name: str = Field(min_length=1, max_length=80)
-    tag: str | None = Field(default=None, max_length=20, description="Tag ISA de instrumento")
     kind: SensorKind
     target: str | None = Field(
         default=None,

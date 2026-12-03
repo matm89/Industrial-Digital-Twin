@@ -27,7 +27,7 @@ function visibleKeys(digital: boolean, kind: string, comp: Component | undefined
     ];
   }
   return [
-    "id", "name", "tag", "kind",
+    "id", "name", "kind",
     ...(pressureOnCompressor ? ["port"] : []),
     ...(kind === "AI" ? (comp ? ["source_variable", "gain", "bias", "unit_label"] : ["unit_label"]) : []),
     ...(kind === "UT" ? ["mount_height_m"] : []),
@@ -50,8 +50,6 @@ export function SensorDialog(props: {
   component?: Component;
   existing?: { digital: boolean; sensor: Obj };
   schemas: Schemas;
-  /** Alta desde la lista de Equipos: solo entrada analógica (transmisor). */
-  analogOnly?: boolean;
   onClose: () => void;
   /** id del sensor guardado; undefined si se eliminó. */
   onDone: (id?: string) => void | Promise<void>;
@@ -189,15 +187,13 @@ export function SensorDialog(props: {
     <Modal
       title={
         existing
-          ? `${existing.digital ? "Sensor" : "Entrada analógica"} ${String(existing.sensor.id)}`
-          : props.analogOnly
-            ? "Nueva entrada analógica"
-            : `Nuevo sensor en ${comp?.id ?? ""}`
+          ? `${comp ? "Sensor" : "Entrada analógica"} ${String(existing.sensor.id)}`
+          : `Nuevo sensor en ${comp?.id ?? ""}`
       }
       onClose={props.onClose}
       footer={
         <>
-          {existing && (
+          {existing && comp && (
             <button
               className="btn danger"
               style={{ marginRight: "auto" }}
@@ -214,7 +210,7 @@ export function SensorDialog(props: {
       }
     >
       {error && <Message kind="err">{error}</Message>}
-      {!existing && !props.analogOnly && (
+      {!existing && (
         <Filter label="Clase">
           <select value={digital ? "digital" : "analog"} onChange={(e) => switchDigital(e.target.value === "digital")}>
             <option value="analog">Entrada analógica (transmisor)</option>

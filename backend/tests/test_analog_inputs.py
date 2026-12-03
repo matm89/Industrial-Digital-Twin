@@ -8,6 +8,7 @@ from pydantic import ValidationError
 
 from app.domain.plant import Plant, plant_signals, validate_plant
 from app.domain.sensors import SHORT_CIRCUIT_MA, Sensor, SensorState, step_sensor
+from app.domain.sensors import plant_input as new_plant_input
 from app.mapping.codec import decode
 from app.mapping.models import AnalogInput, MappingSet, SignalMapping
 from app.mapping.validate import validate_mapping
@@ -345,3 +346,41 @@ def test_api_plant_input_and_forcing_back_to_process_is_refused(client: TestClie
     assert ok.status_code == 200
     back = client.put(f"{P}/simulation/forcings/analog/03-PT-201", json={"simulated_value": None})
     assert back.status_code == 422
+
+
+# --- alta como los demás componentes: id, tipo y nombre ----------------------------------
+def test_sensor_has_no_tag_field() -> None:
+    with pytest.raises(ValidationError):
+        Sensor.model_validate(plant_input(tag="PT-201"))
+
+
+@pytest.mark.parametrize("kind", ["LT", "PT", "TT", "FT", "MFT", "ZT", "ST", "AI", "PDT"])
+def test_new_plant_input_gets_the_default_scale_of_its_kind(kind: str) -> None:
+    s = new_plant_input("03-X-1", kind)
+    assert s.target is None and s.mode == "simulated" and s.simulated_value == s.range_min
+    assert s.name == "03-X-1" and s.signal == "4-20mA"
+
+
+def test_ut_cannot_be_a_plant_input() -> None:
+    with pytest.raises(ValueError, match="necesita medir un equipo"):
+        new_plant_input("03-UT-1", "UT")
+
+
+def test_api_create_analog_input(client: TestClient) -> None:
+    body = {**plant().model_dump(), "sensors": []}
+    assert client.put(f"{P}/plant", json=body).status_code == 200
+    kinds = client.get(f"{P}/plant/sensor-kinds").json()
+    assert kinds["PT"]["plant_input"] is True and kinds["UT"]["plant_input"] is False
+    assert kinds["PT"]["default_range"] == [0.0, 1_000_000.0]
+    r = client.post(f"{P}/plant/analog-inputs", json={"id": "03-PT-1", "kind": "PT", "name": "Red"})
+    assert r.status_code == 201, r.text
+    assert r.json()["name"] == "Red" and r.json()["range_max"] == 1_000_000.0
+    assert "03-PT-1" in {s["id"] for s in client.get(f"{P}/plant/signals").json()}
+    dup = client.post(f"{P}/plant/analog-inputs", json={"id": "03-PT-1", "kind": "PT"})
+    assert dup.status_code == 409
+    comp = client.post(f"{P}/plant/analog-inputs", json={"id": "t1", "kind": "PT"})
+    assert comp.json()["error"]["code"] == "component_exists"
+    ut = client.post(f"{P}/plant/analog-inputs", json={"id": "03-UT-1", "kind": "UT"})
+    assert ut.json()["error"]["code"] == "not_a_plant_input"
+    bad = client.post(f"{P}/plant/analog-inputs", json={"id": "03-X-1", "kind": "XX"})
+    assert bad.json()["error"]["code"] == "unknown_kind"

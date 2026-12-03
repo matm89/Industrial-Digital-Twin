@@ -70,7 +70,6 @@ export function EquipmentPage() {
   const [tab, setTab] = useState<DetailTab>("signals");
   const [aiTab, setAiTab] = useState<AnalogTab>("params");
   const [schemas, setSchemas] = useState<Schemas | null>(null);
-  const [addingAi, setAddingAi] = useState(false);
 
   const reload = useCallback(async () => {
     try {
@@ -221,22 +220,11 @@ export function EquipmentPage() {
       {adding && (
         <AddDialog
           onClose={() => setAdding(false)}
-          onAnalogInput={() => { setAdding(false); setAddingAi(true); }}
-          onDone={async (id) => {
+          onDone={async (id, analogInput) => {
             setAdding(false);
             await reload();
-            setSelected(id);
-          }}
-        />
-      )}
-      {addingAi && schemas && (
-        <NewAnalogInputDialog
-          schemas={schemas}
-          onClose={() => setAddingAi(false)}
-          onDone={async (id) => {
-            setAddingAi(false);
-            await reload();
-            if (id) { setAiTab("plc"); setSelected(aiKey(id)); }
+            if (analogInput) setAiTab("params");
+            setSelected(analogInput ? aiKey(id) : id);
           }}
         />
       )}
@@ -651,8 +639,8 @@ const AI_TEMPLATE = "__analog_input__";
 
 function AddDialog(props: {
   onClose: () => void;
-  onAnalogInput: () => void;
-  onDone: (id: string) => void | Promise<void>;
+  /** id creado y si es una entrada analógica (para abrir su ficha). */
+  onDone: (id: string, analogInput: boolean) => void | Promise<void>;
 }) {
   const [templates, setTemplates] = useState<Template[]>([]);
   const [templateId, setTemplateId] = useState("");
@@ -663,8 +651,13 @@ function AddDialog(props: {
   const [gases, setGases] = useState<string[]>([]);
   const [volume, setVolume] = useState("0.05"); // m³ (SI); se muestra en la unidad elegida
   const [error, setError] = useState<string | null>(null);
+  const [aiKinds, setAiKinds] = useState<[string, string][]>([]);
+  const [aiKind, setAiKind] = useState("");
 
   useEffect(() => {
+    api.sensorKinds()
+      .then((k) => setAiKinds(Object.entries(k).filter(([, i]) => i.plant_input).map(([kind]) => [kind, optionLabel("kind", kind)])))
+      .catch((e) => setError(describeError(e)));
     api.templates().then((t) => {
       setTemplates(t);
       if (t[0]) setTemplateId(t[0].id);
@@ -687,11 +680,13 @@ function AddDialog(props: {
   const volumeOk = !needsVolume || (volume.trim() !== "" && Number.isFinite(Number(volume)) && Number(volume) > 0);
   const overrides: Record<string, Json> | undefined = needsFluid ? { fluid } : needsGas ? { gas: fluid, ...(needsVolume ? { volume_m3: Number(volume) } : {}) } : undefined;
 
+  const isAi = templateId === AI_TEMPLATE;
+
   async function submit() {
-    if (templateId === AI_TEMPLATE) return props.onAnalogInput();
     try {
-      await api.addFromTemplate(templateId, id.trim(), name.trim() || undefined, overrides);
-      await props.onDone(id.trim());
+      if (isAi) await api.addAnalogInput(id.trim(), aiKind, name.trim() || undefined);
+      else await api.addFromTemplate(templateId, id.trim(), name.trim() || undefined, overrides);
+      await props.onDone(id.trim(), isAi);
     } catch (e) {
       setError(describeError(e));
     }
@@ -706,10 +701,10 @@ function AddDialog(props: {
           <button className="btn" onClick={props.onClose}>Cancelar</button>
           <button
             className="btn primary"
-            disabled={templateId !== AI_TEMPLATE && (!templateId || !id.trim() || ((needsFluid || needsGas) && !fluid) || !volumeOk)}
+            disabled={!templateId || !id.trim() || (isAi ? !aiKind : ((needsFluid || needsGas) && !fluid) || !volumeOk)}
             onClick={() => void submit()}
           >
-            {templateId === AI_TEMPLATE ? "Siguiente" : "Añadir"}
+            Añadir
           </button>
         </>
       }
@@ -720,17 +715,17 @@ function AddDialog(props: {
           {templates.map((t) => (
             <option key={t.id} value={t.id}>{t.name}</option>
           ))}
-          <option value={AI_TEMPLATE}>{AI_LABEL} (transmisor: presión, caudal, nivel…)</option>
+          <option value={AI_TEMPLATE}>{AI_LABEL}</option>
         </select>
       </Filter>
       {chosen && <p className="hint">{chosen.description}</p>}
-      {templateId === AI_TEMPLATE && (
+      {isAi && (
         <p className="hint">
-          Instrumentación de planta que lee el PLC. En el siguiente paso eliges el equipo que mide, el tipo de
-          transmisor, la señal (4-20 mA o 0-10 V) y la escala; el crudo y los fallos se configuran en su pestaña PLC.
+          Componente con su propio valor de proceso simulado que lee el PLC para su lógica. Se crea con la escala
+          inicial del tipo elegido y un valor simulado; después ajustas sus parámetros en la ficha.
         </p>
       )}
-      {templateId !== AI_TEMPLATE && (needsFluid || needsGas) && (
+      {!isAi && (needsFluid || needsGas) && (
         <Filter label={needsGas ? "Gas" : "Fluido"}>
           <select value={fluid} onChange={(e) => setFluid(e.target.value)}>
             <option value="">— elige {needsGas ? "el gas" : "el fluido"} —</option>
@@ -745,26 +740,21 @@ function AddDialog(props: {
           <UnitInput value={volume} onChange={setVolume} quantity={QUANTITIES.volume} />
         </Filter>
       )}
-      {templateId !== AI_TEMPLATE && (
-        <>
-          <Filter label="ID">
-            <input value={id} onChange={(e) => setId(e.target.value)} placeholder="p. ej. 03-XV-101" />
-          </Filter>
-          <Filter label="Nombre">
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="opcional" />
-          </Filter>
-          <p className="hint">El ID es estable (letras, números, «-» y «_», hasta 64 caracteres); no es un tag del PLC.</p>
-        </>
+      <Filter label="ID">
+        <input value={id} onChange={(e) => setId(e.target.value)} placeholder={isAi ? "p. ej. 03-PT-201" : "p. ej. 03-XV-101"} />
+      </Filter>
+      {isAi && (
+        <Filter label="Tipo">
+          <select value={aiKind} onChange={(e) => setAiKind(e.target.value)}>
+            <option value="">— elige el tipo —</option>
+            {aiKinds.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+          </select>
+        </Filter>
       )}
+      <Filter label="Nombre">
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="opcional" />
+      </Filter>
+      <p className="hint">El ID es estable (letras, números, «-» y «_», hasta 64 caracteres); no es un tag del PLC.</p>
     </Modal>
   );
-}
-
-/** Alta de una entrada analógica de planta: un componente con su propio valor de proceso simulado. */
-function NewAnalogInputDialog(props: {
-  schemas: Schemas;
-  onClose: () => void;
-  onDone: (id?: string) => void | Promise<void>;
-}) {
-  return <SensorDialog schemas={props.schemas} analogOnly onClose={props.onClose} onDone={props.onDone} />;
 }

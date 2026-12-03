@@ -106,7 +106,7 @@ export function ForcingsPanel({ loaded, data }: { loaded: boolean; data: SimSign
                 const reading = data?.analog[s.id];
                 return (
                   <tr key={s.id} className={s.altered ? "altered" : ""}>
-                    <td className="mono" title={s.name}>{s.tag ?? s.id}</td>
+                    <td className="mono" title={s.name}>{s.id}</td>
                     <td className="c">
                       {s.kind}{s.unit ? ` (${s.unit})` : ""}
                       <div className="hint">{SIGNAL_LABEL[s.signal] ?? s.signal}</div>
