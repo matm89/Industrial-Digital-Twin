@@ -61,10 +61,11 @@ Probado con límites, rango invertido y ida y vuelta.
 `GET /unmapped`, `GET /plc-types`, `PUT|DELETE /signals/{signal_id}`. Un mapping con errores
 se rechaza (`422 mapping_invalid`) y no cambia la revisión.
 
-## Perfiles de entrada analógica (v0.13.0)
+## Entradas analógicas (v0.15.0)
 
-`analog_profiles` y `SignalMapping.analog_profile`: escala del sensor ↔ crudo del perfil y valores
-de rotura/cortocircuito por PLC. Detalle en `docs/24-tipo-de-senal-y-averias-digitales.md`.
+`SignalMapping.analog_input`: crudo de la escala y valores de rotura/cortocircuito de cada entrada;
+la escala SI sale de la entrada. Se edita desde Equipos. Detalle en
+`docs/24-tipo-de-senal-y-averias-digitales.md`.
 
 ## Pendiente
 

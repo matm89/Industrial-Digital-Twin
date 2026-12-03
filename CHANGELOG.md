@@ -11,6 +11,28 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 - Probar contra OpenPLC y un S7-1500 real; OPC UA con certificados y suscripciones.
 - Sensores de operador/conexión y sensores sin equipo desde la UI (los forzados ya están); importador de P&ID (derivaciones en T).
 
+## [0.15.0] - 2026-12-03
+
+### Añadido
+- **Entradas analógicas en la lista de Equipos**, con el tipo «Entrada analógica». Se crean con
+  «+» → «Entrada analógica»: primero el equipo que miden y después el transmisor, la señal y la
+  escala. Su ficha tiene las pestañas Parámetros, PLC, Simulación y Señales. Siguen apareciendo en
+  la pestaña Sensores del equipo medido, con un enlace a su ficha.
+- `SignalMapping.analog_input`: crudo de la escala y valores de hilo roto y cortocircuito **de cada
+  entrada**. Se editan en Equipos → entrada → PLC; el botón «Valores típicos S7-1500» los rellena
+  solo si se pulsa. La escala SI se toma siempre de la entrada.
+
+### Cambiado
+- Mapping PLC muestra el crudo y los fallos de una entrada analógica, pero no los edita; allí se
+  edita la dirección.
+- Al borrar una entrada analógica desde Equipos también se quita su mapping.
+- Validación: `analog_input_needs_sensor` (antes `profile_needs_analog_sensor`).
+- Tests: 628 → 653.
+
+### Eliminado
+- Perfiles de entrada analógica compartidos (v0.13.0): `MappingSet.analog_profiles`,
+  `SignalMapping.analog_profile`, la API `/mapping/analog-profiles` y su tabla en Mapping PLC.
+
 ## [0.14.0] - 2026-12-03
 
 ### Añadido

@@ -1,4 +1,4 @@
-"""v0.13.0: tipo de señal analógica (4-20 mA / 0-10 V) y perfiles de entrada analógica."""
+"""Tipo de señal analógica (4-20 mA / 0-10 V) y crudo/valores de fallo de cada entrada (v0.15.0)."""
 
 from typing import Any
 
@@ -9,7 +9,7 @@ from pydantic import ValidationError
 from app.domain.plant import Plant, plant_signals
 from app.domain.sensors import SHORT_CIRCUIT_MA, Sensor, SensorState, step_sensor
 from app.mapping.codec import decode
-from app.mapping.models import S7_1500_PROFILE, AnalogProfile, MappingSet, SignalMapping
+from app.mapping.models import AnalogInput, MappingSet, SignalMapping
 from app.mapping.validate import validate_mapping
 from app.plc.bridge import MappingBridge
 from app.plc.memory import InMemoryPlc
@@ -120,42 +120,12 @@ def test_engine_reports_line_faults_only_for_bad_readings() -> None:
     assert result.signals["lt_b"] == 0.0
 
 
-# --- perfiles ---------------------------------------------------------------------------
-def test_new_mapping_brings_the_editable_s7_1500_profile() -> None:
-    m = MappingSet()
-    assert [p.id for p in m.analog_profiles] == ["s7-1500-ai"]
-    prof = m.analog_profiles[0]
-    assert (prof.plc_type, prof.raw_min, prof.raw_max) == ("INT", 0, 27648)
-    assert prof.open_circuit_raw == 32767 and prof.short_circuit_raw == 32767
-    prof.raw_max = 1  # cada mapping tiene su copia: no altera el ejemplo
-    assert S7_1500_PROFILE.raw_max == 27648
-
-
-@pytest.mark.parametrize(
-    "over",
-    [
-        {"plc_type": "BOOL"},
-        {"raw_max": 0},
-        {"open_circuit_raw": 40000},
-        {"short_circuit_raw": -40000},
-        {"raw_max": 70000},
-    ],
-)
-def test_invalid_profile(over: dict[str, Any]) -> None:
-    with pytest.raises(ValidationError):
-        AnalogProfile.model_validate({**S7_1500_PROFILE.model_dump(), **over})
-
-
-def test_real_profile_accepts_any_finite_value() -> None:
-    p = AnalogProfile(
-        id="opc-real", name="OPC UA REAL", plc_type="REAL", raw_min=0, raw_max=10,
-        open_circuit_raw=-1,
-    )  # fmt: skip
-    assert p.open_circuit_raw == -1
+# --- crudo y valores de fallo de cada entrada (analog_input) ----------------------------
+S7 = {"raw_min": 0, "raw_max": 27648, "open_circuit_raw": 32767, "short_circuit_raw": 32767}
 
 
 def lt(plc_type: str = "INT", **over: Any) -> dict[str, Any]:
-    base = {"byte_offset": 10, "access": "write_allowed", "analog_profile": "s7-1500-ai"}
+    base = {"byte_offset": 10, "access": "write_allowed", "analog_input": S7}
     return s7("lt_1", plc_type, **{**base, **over})
 
 
@@ -169,29 +139,47 @@ def plant(signal: str = "4-20mA") -> Plant:
     )
 
 
-def mapping_with(*items: dict[str, Any], profiles: list[AnalogProfile] | None = None) -> MappingSet:
-    data: dict[str, Any] = {"mappings": items}
-    if profiles is not None:
-        data["analog_profiles"] = [p.model_dump() for p in profiles]
-    return MappingSet.model_validate(data)
+def mapping_with(*items: dict[str, Any]) -> MappingSet:
+    return MappingSet.model_validate({"mappings": items})
 
 
-def test_mapping_profile_rules() -> None:
-    with pytest.raises(ValidationError, match="no existe el perfil"):
-        mapping_with(lt(analog_profile="otro"))
+def test_new_mapping_has_no_profiles() -> None:
+    assert "analog_profiles" not in MappingSet().model_dump()
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"raw_max": 0},
+        {"open_circuit_raw": 40000},
+        {"short_circuit_raw": -40000},
+        {"raw_max": 70000},
+    ],
+)
+def test_analog_input_values_must_fit_the_plc_type(over: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError):
+        SignalMapping.model_validate(lt(analog_input={**S7, **over}))
+
+
+def test_real_analog_input_accepts_any_finite_value() -> None:
+    m = SignalMapping.model_validate(
+        lt("REAL", analog_input={"raw_min": 0, "raw_max": 10, "open_circuit_raw": -1})
+    )
+    assert m.analog_input == AnalogInput(raw_min=0, raw_max=10, open_circuit_raw=-1)
+
+
+def test_analog_input_rules() -> None:
     with pytest.raises(ValidationError, match="excluyentes"):
         SignalMapping.model_validate(
             lt(scaling={"si_min": 0, "si_max": 2, "raw_min": 0, "raw_max": 27648})
         )
-    with pytest.raises(ValidationError, match="es INT"):
-        mapping_with(lt(plc_type="DINT"))
-    with pytest.raises(ValidationError, match="duplicados"):
-        mapping_with(profiles=[S7_1500_PROFILE, S7_1500_PROFILE])
     with pytest.raises(ValidationError, match="BOOL"):
-        SignalMapping.model_validate(s7("v1.open_cmd", "BOOL", analog_profile="s7-1500-ai"))
+        SignalMapping.model_validate(s7("v1.open_cmd", "BOOL", analog_input=S7))
+    with pytest.raises(ValidationError):
+        SignalMapping.model_validate(lt(analog_profile="s7-1500-ai"))  # ya no existe
 
 
-def test_profile_counts_as_scaling_but_only_for_analog_sensors() -> None:
+def test_analog_input_counts_as_scaling_but_only_for_analog_inputs() -> None:
     ok = validate_mapping(mapping_with(lt()), plant_signals(plant()))
     assert not [i for i in ok.issues if i.severity == "error"]
     proportional = Plant.model_validate(
@@ -200,10 +188,10 @@ def test_profile_counts_as_scaling_but_only_for_analog_sensors() -> None:
             "connections": [{"id": "k1", "source": "t1.outlet", "target": "v2.inlet"}],
         }
     )
-    order = s7("v2.position_sp", "INT", direction="plc_to_twin", analog_profile="s7-1500-ai")
+    order = s7("v2.position_sp", "INT", direction="plc_to_twin", analog_input=S7)
     report = validate_mapping(mapping_with(order), plant_signals(proportional))
     errs = {i.code for i in report.issues if i.severity == "error"}
-    assert errs == {"profile_needs_analog_sensor"}
+    assert errs == {"analog_input_needs_sensor"}
 
 
 def bridge(mapping: MappingSet, signal: str = "4-20mA") -> tuple[MappingBridge, InMemoryPlc]:
@@ -215,23 +203,21 @@ def int_at(mem: InMemoryPlc, offset: int = 10) -> float:
     return decode("INT", mem.read("M", None, offset, 2))
 
 
-def test_profile_scales_from_the_sensor_range() -> None:
+def test_analog_input_scales_from_the_input_range() -> None:
     b, mem = bridge(mapping_with(lt()))
     assert b.write_feedback({"lt_1": 1.0}).written == ["lt_1"]
     assert int_at(mem) == 13824
 
 
 @pytest.mark.parametrize(("fault", "raw"), [("open_circuit", 32000), ("short_circuit", 31000)])
-def test_profile_fault_values_are_written_for_line_faults(fault: str, raw: int) -> None:
-    prof = S7_1500_PROFILE.model_copy(
-        update={"open_circuit_raw": 32000, "short_circuit_raw": 31000}
-    )
-    b, mem = bridge(mapping_with(lt(), profiles=[prof]))
+def test_fault_values_are_written_for_line_faults(fault: str, raw: int) -> None:
+    ai = {**S7, "open_circuit_raw": 32000, "short_circuit_raw": 31000}
+    b, mem = bridge(mapping_with(lt(analog_input=ai)))
     assert b.write_feedback({"lt_1": None}, {"lt_1": fault}).written == ["lt_1"]
     assert int_at(mem) == raw
 
 
-def test_signal_bad_raw_wins_over_the_profile() -> None:
+def test_signal_bad_raw_wins_over_the_fault_values() -> None:
     b, mem = bridge(mapping_with(lt(bad_raw=-1)))
     b.write_feedback({"lt_1": None}, {"lt_1": "open_circuit"})
     assert int_at(mem) == -1
@@ -240,16 +226,17 @@ def test_signal_bad_raw_wins_over_the_profile() -> None:
 def test_bad_value_without_line_fault_or_fault_value_writes_nothing() -> None:
     b, _ = bridge(mapping_with(lt()))
     assert [i.code for i in b.write_feedback({"lt_1": None}).skipped] == ["bad_quality"]
-    prof = S7_1500_PROFILE.model_copy(update={"open_circuit_raw": None})
-    b2, _ = bridge(mapping_with(lt(), profiles=[prof]))
+    b2, _ = bridge(mapping_with(lt(analog_input={**S7, "open_circuit_raw": None})))
     assert b2.write_feedback({"lt_1": None}, {"lt_1": "open_circuit"}).written == []
 
 
-def test_changing_the_profile_changes_every_signal_that_uses_it() -> None:
-    other = S7_1500_PROFILE.model_copy(update={"raw_max": 10000})
-    b, mem = bridge(mapping_with(lt(), profiles=[other]))
+def test_scale_follows_the_input_when_its_range_changes() -> None:
+    changed = plant().model_copy(deep=True)
+    changed.sensors[0].range_max = 4.0
+    mem = InMemoryPlc()
+    b = MappingBridge(mapping_with(lt()), plant_signals(changed), mem, write_enabled=True)
     b.write_feedback({"lt_1": 2.0})
-    assert int_at(mem) == 10000
+    assert int_at(mem) == 13824
 
 
 # --- API --------------------------------------------------------------------------------
@@ -274,32 +261,16 @@ def test_api_signal_carries_scale_and_electrical_signal(client: TestClient) -> N
     assert (sig["range_min"], sig["range_max"], sig["electrical_signal"]) == (0.0, 2.0, "0-10V")
 
 
-def test_api_profiles_crud(client: TestClient) -> None:
+def test_api_saves_analog_input_with_the_signal_mapping(client: TestClient) -> None:
     setup_plant(client)
-    prof = {**S7_1500_PROFILE.model_dump(), "id": "openplc", "name": "OpenPLC", "raw_max": 65535}
-    prof["plc_type"] = "UINT"
-    r = client.put(f"{P}/mapping/analog-profiles/openplc", json=prof)
+    r = client.put(f"{P}/mapping/signals/lt_1", json=lt())
     assert r.status_code == 200, r.text
-    assert [p["id"] for p in r.json()["mapping"]["analog_profiles"]] == ["s7-1500-ai", "openplc"]
-    bad = client.put(f"{P}/mapping/analog-profiles/otro", json=prof)
-    assert bad.json()["error"]["code"] == "id_mismatch"
-    item = lt(plc_type="UINT", analog_profile="openplc")
-    assert client.put(f"{P}/mapping/signals/lt_1", json=item).status_code == 200
-    in_use = client.delete(f"{P}/mapping/analog-profiles/openplc")
-    assert in_use.status_code == 409 and in_use.json()["error"]["code"] == "profile_in_use"
-    assert client.delete(f"{P}/mapping/analog-profiles/s7-1500-ai").status_code == 204
-    assert client.delete(f"{P}/mapping/analog-profiles/s7-1500-ai").status_code == 404
+    saved = next(m for m in r.json()["mapping"]["mappings"] if m["signal_id"] == "lt_1")
+    assert saved["analog_input"]["raw_max"] == 27648
+    assert client.get(f"{P}/mapping/analog-profiles").status_code in (404, 405)
 
 
-def test_api_refuses_signal_mapping_with_unknown_profile(client: TestClient) -> None:
+def test_api_refuses_analog_input_out_of_type_range(client: TestClient) -> None:
     setup_plant(client)
-    r = client.put(f"{P}/mapping/signals/lt_1", json=lt(analog_profile="nada"))
-    assert r.status_code == 422 and r.json()["error"]["code"] == "mapping_invalid"
-
-
-def test_api_profile_type_change_must_match_its_signals(client: TestClient) -> None:
-    setup_plant(client)
-    assert client.put(f"{P}/mapping/signals/lt_1", json=lt()).status_code == 200
-    prof = {**S7_1500_PROFILE.model_dump(), "plc_type": "DINT"}
-    r = client.put(f"{P}/mapping/analog-profiles/s7-1500-ai", json=prof)
+    r = client.put(f"{P}/mapping/signals/lt_1", json=lt(analog_input={**S7, "raw_max": 99999}))
     assert r.status_code == 422

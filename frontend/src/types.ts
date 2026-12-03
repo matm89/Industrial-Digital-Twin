@@ -104,7 +104,7 @@ export interface SignalMapping {
   node_id?: string | null;
   symbol?: string | null;
   scaling?: Scaling | null;
-  analog_profile?: string | null;
+  analog_input?: AnalogInputRaw | null;
   invert?: boolean;
   bad_raw?: number | null;
   plc_tag?: string | null;
@@ -121,14 +121,11 @@ export interface Scaling {
 export interface MappingView {
   revision: number;
   digest: string;
-  mapping: { name: string; analog_profiles: AnalogProfile[]; mappings: SignalMapping[] };
+  mapping: { name: string; mappings: SignalMapping[] };
 }
 
-/** Cómo ve un PLC una entrada analógica: crudo de la escala y valores de fallo (4-20 mA). */
-export interface AnalogProfile {
-  id: string;
-  name: string;
-  plc_type: string;
+/** Cómo ve el PLC una entrada analógica: crudo de la escala y valores de fallo (4-20 mA). */
+export interface AnalogInputRaw {
   raw_min: number;
   raw_max: number;
   open_circuit_raw: number | null;

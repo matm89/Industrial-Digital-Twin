@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, describeError } from "../api";
+import { AnalogInputDetail, type AnalogTab } from "../AnalogInputDetail";
 import { ParamsEditor } from "../ParamsEditor";
 import { SensorDialog } from "../SensorDialog";
 import { fieldsOf, loadSchemas, schemaByKind, type Schemas } from "../schema";
@@ -18,6 +19,11 @@ import type {
 } from "../types";
 
 const FLUIDS: Record<string, string> = { water: "Agua", h2: "Hidrógeno (H2)", air: "Aire" };
+// Las entradas analógicas (instrumentación que lee el PLC) se listan junto a los equipos.
+const AI_KIND = "analog_input";
+const AI_LABEL = "Entrada analógica";
+const aiKey = (id: string) => `ai:${id}`;
+type Row = { key: string; id: string; name: string; kind: string; typeLabel: string };
 type DetailTab = "signals" | "params" | "sensors" | "connections";
 type State = "ok" | "warn" | "bad";
 
@@ -61,6 +67,9 @@ export function EquipmentPage() {
   const [adding, setAdding] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [tab, setTab] = useState<DetailTab>("signals");
+  const [aiTab, setAiTab] = useState<AnalogTab>("params");
+  const [schemas, setSchemas] = useState<Schemas | null>(null);
+  const [addingAi, setAddingAi] = useState(false);
 
   const reload = useCallback(async () => {
     try {
@@ -82,6 +91,7 @@ export function EquipmentPage() {
 
   useEffect(() => {
     void reload();
+    api.schemas().then(setSchemas).catch((e) => setError(describeError(e)));
   }, [reload]);
 
   const label = useCallback(
@@ -89,18 +99,26 @@ export function EquipmentPage() {
     [types],
   );
 
-  const rows = useMemo(() => {
+  const rows = useMemo((): Row[] => {
     if (!plant) return [];
-    return plant.components.filter(
-      (c) =>
-        (!applied.type || c.kind === applied.type) &&
-        (!applied.name || c.name.toLowerCase().includes(applied.name.toLowerCase())) &&
-        (!applied.id || c.id.toLowerCase().includes(applied.id.toLowerCase())) &&
-        (!applied.state || stateOf(c.id, issues) === applied.state),
+    const all: Row[] = [
+      ...plant.components.map((c) => ({ key: c.id, id: c.id, name: c.name, kind: c.kind, typeLabel: label(c.kind) })),
+      ...plant.sensors.map((s) => ({
+        key: aiKey(s.id), id: s.id, name: s.name, kind: AI_KIND,
+        typeLabel: `${AI_LABEL} · ${optionLabel("kind", s.kind)}`,
+      })),
+    ];
+    return all.filter(
+      (r) =>
+        (!applied.type || r.kind === applied.type) &&
+        (!applied.name || r.name.toLowerCase().includes(applied.name.toLowerCase())) &&
+        (!applied.id || r.id.toLowerCase().includes(applied.id.toLowerCase())) &&
+        (!applied.state || stateOf(r.id, issues) === applied.state),
     );
-  }, [plant, applied, issues]);
+  }, [plant, applied, issues, label]);
 
   const current = plant?.components.find((c) => c.id === selected) ?? null;
+  const currentAi = selected?.startsWith("ai:") ? plant?.sensors.find((s) => aiKey(s.id) === selected) ?? null : null;
 
   function search() {
     setApplied({ type: fType, name: fName, id: fId, state: fState });
@@ -122,6 +140,7 @@ export function EquipmentPage() {
               {types.map((t) => (
                 <option key={t.kind} value={t.kind}>{t.label}</option>
               ))}
+              <option value={AI_KIND}>{AI_LABEL}</option>
             </select>
           </Filter>
           <Filter label="Nombre">
@@ -148,12 +167,12 @@ export function EquipmentPage() {
               <tr><th className="num" /><th>Nombre</th><th>ID</th><th>Tipo</th></tr>
             </thead>
             <tbody>
-              {rows.map((c, i) => (
-                <tr key={c.id} className={`click${c.id === selected ? " sel" : ""}`} onClick={() => setSelected(c.id)}>
+              {rows.map((r, i) => (
+                <tr key={r.key} className={`click${r.key === selected ? " sel" : ""}`} onClick={() => setSelected(r.key)}>
                   <td className="num">{i + 1}</td>
-                  <td>{c.name}</td>
-                  <td className="mono">{c.id}</td>
-                  <td>{label(c.kind)}</td>
+                  <td>{r.name}</td>
+                  <td className="mono">{r.id}</td>
+                  <td>{r.typeLabel}</td>
                 </tr>
               ))}
             </tbody>
@@ -164,13 +183,25 @@ export function EquipmentPage() {
 
       <section className="main">
         <div className="detail-title">
-          Equipo
-          {current && (
+          {currentAi ? AI_LABEL : "Equipo"}
+          {(current || currentAi) && (
             <button className="btn danger" onClick={() => setDeleting(true)}>Eliminar</button>
           )}
         </div>
         {error && <Message kind="err">{error}</Message>}
-        {current && plant ? (
+        {currentAi && plant ? (
+          <AnalogInputDetail
+            sensorId={currentAi.id}
+            plant={plant}
+            signals={signals}
+            issues={issues}
+            schemas={schemas}
+            tab={aiTab}
+            setTab={setAiTab}
+            onOpenComponent={(id) => setSelected(id)}
+            onChanged={reload}
+          />
+        ) : current && plant ? (
           <Detail
             component={current}
             plant={plant}
@@ -180,6 +211,7 @@ export function EquipmentPage() {
             types={types}
             tab={tab}
             setTab={setTab}
+            onOpenInput={(id) => { setAiTab("params"); setSelected(aiKey(id)); }}
             onChanged={reload}
           />
         ) : (
@@ -190,12 +222,59 @@ export function EquipmentPage() {
       {adding && (
         <AddDialog
           onClose={() => setAdding(false)}
+          onAnalogInput={() => { setAdding(false); setAddingAi(true); }}
           onDone={async (id) => {
             setAdding(false);
             await reload();
             setSelected(id);
           }}
         />
+      )}
+      {addingAi && plant && schemas && (
+        <NewAnalogInputDialog
+          plant={plant}
+          schemas={schemas}
+          onClose={() => setAddingAi(false)}
+          onDone={async (id) => {
+            setAddingAi(false);
+            await reload();
+            if (id) { setAiTab("plc"); setSelected(aiKey(id)); }
+          }}
+        />
+      )}
+      {deleting && currentAi && (
+        <Modal
+          title="Eliminar entrada analógica"
+          onClose={() => setDeleting(false)}
+          footer={
+            <>
+              <button className="btn" onClick={() => setDeleting(false)}>Cancelar</button>
+              <button
+                className="btn danger"
+                onClick={async () => {
+                  try {
+                    const view = await api.mapping();
+                    if (view.mapping.mappings.some((m) => m.signal_id === currentAi.id)) {
+                      await api.deleteMapping(currentAi.id);
+                    }
+                    await api.deleteSensor(false, currentAi.id);
+                    setSelected(null);
+                    setError(null);
+                  } catch (e) {
+                    setError(describeError(e));
+                  }
+                  setDeleting(false);
+                  await reload();
+                }}
+              >
+                Eliminar
+              </button>
+            </>
+          }
+        >
+          ¿Eliminar la entrada <b>{currentAi.name}</b> (<span className="mono">{currentAi.id}</span>)? También se
+          quita su mapping al PLC.
+        </Modal>
       )}
       {deleting && current && (
         <Modal
@@ -240,6 +319,7 @@ function Detail(props: {
   types: ComponentType[];
   tab: DetailTab;
   setTab: (t: DetailTab) => void;
+  onOpenInput: (id: string) => void;
   onChanged: () => void | Promise<void>;
 }) {
   const { component: c, plant, signals, issues } = props;
@@ -373,6 +453,11 @@ function Detail(props: {
             <div className="tab-actions">
               <button className="btn" disabled={!schemas} onClick={() => setSensorDialog("new")}>+ Nuevo sensor</button>
             </div>
+            <p className="hint" style={{ margin: "0 10px 6px" }}>
+              Las entradas analógicas de planta (las que lee el PLC) también están en la lista de equipos; pulsa una
+              para abrir su ficha. Las protecciones propias del equipo (paro por sobrepresión, disparos del compresor)
+              están en Parámetros.
+            </p>
             <div className="grid-wrap">
               <table className="grid">
                 <thead><tr><th className="num" /><th>ID</th><th>Nombre</th><th>Tipo</th><th>Escala / umbral</th><th>Modo</th><th>Fallo de línea</th></tr></thead>
@@ -381,15 +466,19 @@ function Detail(props: {
                     <tr
                       key={s.id}
                       className="click"
+                      title={s.digital ? undefined : "Abrir la ficha de la entrada analógica"}
                       onClick={() => {
-                        const full = (s.digital ? plant.digital_sensors : plant.sensors).find((x) => x.id === s.id);
-                        if (full) setSensorDialog({ digital: s.digital, sensor: full as unknown as Record<string, Json | undefined> });
+                        if (!s.digital) return props.onOpenInput(s.id);
+                        const full = plant.digital_sensors.find((x) => x.id === s.id);
+                        if (full) setSensorDialog({ digital: true, sensor: full as unknown as Record<string, Json | undefined> });
                       }}
                     >
                       <td className="num">{i + 1}</td>
-                      <td className="mono">{s.id}</td>
+                      <td className="mono">{s.digital ? s.id : <a href="#" onClick={(e) => e.preventDefault()}>{s.id}</a>}</td>
                       <td>{s.name}</td>
-                      <td className="c" title={s.kind}>{optionLabel("kind", s.kind)}</td>
+                      <td className="c" title={s.kind}>
+                        {s.digital ? optionLabel("kind", s.kind) : `${AI_LABEL} · ${optionLabel("kind", s.kind)}`}
+                      </td>
                       <td className="c">
                         {s.digital ? (s.setpoint === null ? "—" : `umbral ${s.setpoint}`) : `${s.range_min} … ${s.range_max}`}
                         {s.detail && <div className="hint">{s.detail}</div>}
@@ -566,7 +655,13 @@ function ConnectionDialog(props: {
   );
 }
 
-function AddDialog(props: { onClose: () => void; onDone: (id: string) => void | Promise<void> }) {
+const AI_TEMPLATE = "__analog_input__";
+
+function AddDialog(props: {
+  onClose: () => void;
+  onAnalogInput: () => void;
+  onDone: (id: string) => void | Promise<void>;
+}) {
   const [templates, setTemplates] = useState<Template[]>([]);
   const [templateId, setTemplateId] = useState("");
   const [id, setId] = useState("");
@@ -601,6 +696,7 @@ function AddDialog(props: { onClose: () => void; onDone: (id: string) => void | 
   const overrides: Record<string, Json> | undefined = needsFluid ? { fluid } : needsGas ? { gas: fluid, ...(needsVolume ? { volume_m3: Number(volume) } : {}) } : undefined;
 
   async function submit() {
+    if (templateId === AI_TEMPLATE) return props.onAnalogInput();
     try {
       await api.addFromTemplate(templateId, id.trim(), name.trim() || undefined, overrides);
       await props.onDone(id.trim());
@@ -616,8 +712,12 @@ function AddDialog(props: { onClose: () => void; onDone: (id: string) => void | 
       footer={
         <>
           <button className="btn" onClick={props.onClose}>Cancelar</button>
-          <button className="btn primary" disabled={!templateId || !id.trim() || ((needsFluid || needsGas) && !fluid) || !volumeOk} onClick={() => void submit()}>
-            Añadir
+          <button
+            className="btn primary"
+            disabled={templateId !== AI_TEMPLATE && (!templateId || !id.trim() || ((needsFluid || needsGas) && !fluid) || !volumeOk)}
+            onClick={() => void submit()}
+          >
+            {templateId === AI_TEMPLATE ? "Siguiente" : "Añadir"}
           </button>
         </>
       }
@@ -628,10 +728,17 @@ function AddDialog(props: { onClose: () => void; onDone: (id: string) => void | 
           {templates.map((t) => (
             <option key={t.id} value={t.id}>{t.name}</option>
           ))}
+          <option value={AI_TEMPLATE}>{AI_LABEL} (transmisor: presión, caudal, nivel…)</option>
         </select>
       </Filter>
       {chosen && <p className="hint">{chosen.description}</p>}
-      {(needsFluid || needsGas) && (
+      {templateId === AI_TEMPLATE && (
+        <p className="hint">
+          Instrumentación de planta que lee el PLC. En el siguiente paso eliges el equipo que mide, el tipo de
+          transmisor, la señal (4-20 mA o 0-10 V) y la escala; el crudo y los fallos se configuran en su pestaña PLC.
+        </p>
+      )}
+      {templateId !== AI_TEMPLATE && (needsFluid || needsGas) && (
         <Filter label={needsGas ? "Gas" : "Fluido"}>
           <select value={fluid} onChange={(e) => setFluid(e.target.value)}>
             <option value="">— elige {needsGas ? "el gas" : "el fluido"} —</option>
@@ -646,13 +753,64 @@ function AddDialog(props: { onClose: () => void; onDone: (id: string) => void | 
           <UnitInput value={volume} onChange={setVolume} quantity={QUANTITIES.volume} />
         </Filter>
       )}
-      <Filter label="ID">
-        <input value={id} onChange={(e) => setId(e.target.value)} placeholder="p. ej. 03-XV-101" />
-      </Filter>
-      <Filter label="Nombre">
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="opcional" />
-      </Filter>
-      <p className="hint">El ID es estable (letras, números, «-» y «_», hasta 64 caracteres); no es un tag del PLC.</p>
+      {templateId !== AI_TEMPLATE && (
+        <>
+          <Filter label="ID">
+            <input value={id} onChange={(e) => setId(e.target.value)} placeholder="p. ej. 03-XV-101" />
+          </Filter>
+          <Filter label="Nombre">
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="opcional" />
+          </Filter>
+          <p className="hint">El ID es estable (letras, números, «-» y «_», hasta 64 caracteres); no es un tag del PLC.</p>
+        </>
+      )}
+    </Modal>
+  );
+}
+
+/** Alta de una entrada analógica: primero el equipo que mide, después el transmisor. */
+function NewAnalogInputDialog(props: {
+  plant: Plant;
+  schemas: Schemas;
+  onClose: () => void;
+  onDone: (id?: string) => void | Promise<void>;
+}) {
+  const candidates = props.plant.components;
+  const [targetId, setTargetId] = useState(candidates[0]?.id ?? "");
+  const [step, setStep] = useState<"target" | "sensor">("target");
+  const target = candidates.find((c) => c.id === targetId);
+  if (step === "sensor" && target) {
+    return (
+      <SensorDialog
+        component={target}
+        schemas={props.schemas}
+        analogOnly
+        onClose={props.onClose}
+        onDone={props.onDone}
+      />
+    );
+  }
+  return (
+    <Modal
+      title="Nueva entrada analógica"
+      onClose={props.onClose}
+      footer={
+        <>
+          <button className="btn" onClick={props.onClose}>Cancelar</button>
+          <button className="btn primary" disabled={!target} onClick={() => setStep("sensor")}>Siguiente</button>
+        </>
+      }
+    >
+      {candidates.length === 0 ? (
+        <Message kind="warnmsg">Añade antes el equipo que va a medir (depósito, válvula, compresor…).</Message>
+      ) : (
+        <Filter label="Mide">
+          <select value={targetId} onChange={(e) => setTargetId(e.target.value)}>
+            {candidates.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.id})</option>)}
+          </select>
+        </Filter>
+      )}
+      <p className="hint">La entrada aparecerá en la lista de equipos y en la pestaña Sensores del equipo medido.</p>
     </Modal>
   );
 }

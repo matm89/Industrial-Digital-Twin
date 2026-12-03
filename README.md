@@ -147,14 +147,14 @@ ITWIN_AUTO_UPDATE=true     # solo ejecutable: actualizarse al arrancar
 
 ```bash
 cd backend
-ruff check . ; ruff format --check . ; mypy app ; pytest     # 628 tests
+ruff check . ; ruff format --check . ; mypy app ; pytest     # 653 tests
 ```
 
 ### 6️⃣ Publicar una versión (genera el .exe y el binario Linux)
 
 ```bash
 # 1. Subir la versión en backend/app/__init__.py y frontend/package.json + sección en CHANGELOG.md
-git tag v0.14.0 && git push origin v0.14.0
+git tag v0.15.0 && git push origin v0.15.0
 # 2. GitHub Actions pasa los tests, compila en Windows y Linux y publica la Release
 ```
 
@@ -173,7 +173,7 @@ python -m app.plc.probe --help     # s7 | opcua; nunca escribe
 ✅ Plantillas sin fluido ni tamaño fijos (el fluido/gas y el volumen se eligen al añadir)
 ✅ Ids tipo tag de planta (03-XV-101, hasta 64 caracteres)
 ✅ Sensores analógicos y digitales con ruido, fallos, valores forzados y fallo de línea
-✅ Entradas analógicas 4-20 mA / 0-10 V (rotura detectable o no) y perfiles de PLC con valor de fallo configurable
+✅ Entradas analógicas en la lista de Equipos: 4-20 mA / 0-10 V (rotura detectable o no), crudo y valores de fallo configurables por entrada
 ✅ Presostatos y flujostatos NA/NC con avería de bloqueo (no conmuta / se queda disparado)
 ✅ Motor de simulación en tiempo real (iniciar, pausar, paso, cadencia/velocidad)
 ✅ Mapping de señales configurable (S7 marcas/DB y OPC UA, incluido nsu=)
@@ -189,8 +189,8 @@ python -m app.plc.probe --help     # s7 | opcua; nunca escribe
 
 | Pantalla          | Qué permite                                                                                  |
 | ----------------- | -------------------------------------------------------------------------------------------- |
-| **Equipos**       | Maestro–detalle: señales, parámetros, sensores, conexiones, alta desde plantilla y borrado   |
-| **Mapping PLC**   | Revisar señales mapeadas y sin mapear; editar el mapping y los perfiles de entrada analógica  |
+| **Equipos**       | Maestro–detalle de equipos y entradas analógicas: señales, parámetros, PLC, sensores y conexiones |
+| **Mapping PLC**   | Revisar señales mapeadas y sin mapear; editar el mapping (dirección) de cada señal            |
 | **Conexión PLC**  | Configurar S7comm/OPC UA, conectar/desconectar y habilitar escritura con confirmación        |
 | **Simulación**    | Controlar la simulación, órdenes manuales, señales al PLC, eventos, forzados y fallos        |
 
@@ -214,7 +214,7 @@ Industrial-Digital-Twin/
 ├── .github/workflows/    # Release: compila .exe y binario Linux con cada etiqueta vX.Y.Z
 ├── docs/                 # Diseño (01–10) y notas de implementación (11–24)
 ├── prompts/              # Prompts de arranque para Claude Code
-├── CHANGELOG.md          # Registro de cambios (hoy v0.14.0)
+├── CHANGELOG.md          # Registro de cambios (hoy v0.15.0)
 └── README.md
 ```
 

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api, describeError } from "./api";
 import { Filter, Message, Modal } from "./components";
-import type { AnalogProfile, Scaling, Signal, SignalMapping, Transport } from "./types";
+import type { AnalogInputRaw, Scaling, Signal, SignalMapping, Transport } from "./types";
 
 const REAL_TYPES = ["REAL", "INT", "UINT", "WORD", "DINT", "UDINT", "DWORD", "BYTE"];
 
@@ -9,23 +9,32 @@ function numberOrNull(text: string): number | null {
   return text.trim() === "" || !Number.isFinite(Number(text)) ? null : Number(text);
 }
 
+// Valores típicos de una entrada analógica S7-1500; solo se aplican si el usuario los pide.
+const S7_1500_AI = { raw_min: "0", raw_max: "27648", open: "32767", short: "32767" };
+
 export function MappingEditor(props: {
   signal: Signal;
   current?: SignalMapping;
-  profiles: AnalogProfile[];
+  /** Equipos: se editan el crudo y los fallos de la entrada; Mapping PLC: solo se muestran. */
+  editAnalogInput?: boolean;
   onClose: () => void;
   onSaved: () => void | Promise<void>;
 }) {
-  const { signal, current, profiles } = props;
+  const { signal, current } = props;
   const isBool = signal.data_type === "bool";
   const command = signal.direction === "command";
-  const analogSensor = signal.range_min != null && signal.range_max != null;
-  const [profileId, setProfileId] = useState<string>(
-    current?.analog_profile ?? (analogSensor && !current && profiles.length ? profiles[0].id : ""),
-  );
-  const profile = analogSensor ? profiles.find((p) => p.id === profileId) : undefined;
+  // Las entradas analógicas escalan su escala (SI) ↔ el crudo de analog_input.
+  const analogInput = signal.range_min != null && signal.range_max != null;
+  const editAi = analogInput && Boolean(props.editAnalogInput);
+  const savedAi = current?.analog_input ?? null;
+  const [ai, setAi] = useState({
+    raw_min: String(savedAi?.raw_min ?? ""),
+    raw_max: String(savedAi?.raw_max ?? ""),
+    open: savedAi?.open_circuit_raw == null ? "" : String(savedAi.open_circuit_raw),
+    short: savedAi?.short_circuit_raw == null ? "" : String(savedAi.short_circuit_raw),
+  });
   const [transport, setTransport] = useState<Transport>(current?.transport ?? "s7");
-  const [plcTypeManual, setPlcType] = useState(current?.plc_type ?? (isBool ? "BOOL" : "REAL"));
+  const [plcType, setPlcType] = useState(current?.plc_type ?? (isBool ? "BOOL" : analogInput ? "INT" : "REAL"));
   const [enabled, setEnabled] = useState(current?.enabled ?? true);
   const [access, setAccess] = useState(current?.access ?? "read_only");
   const [area, setArea] = useState(current?.area ?? "M");
@@ -47,10 +56,22 @@ export function MappingEditor(props: {
   const [badRaw, setBadRaw] = useState(current?.bad_raw == null ? "" : String(current.bad_raw));
   const [error, setError] = useState<string | null>(null);
 
-  const plcType = profile ? profile.plc_type : plcTypeManual;
   const isReal = !isBool;
-  const scalingRequired = isReal && !profile && plcType !== "REAL";
-  const withScaling = isReal && !profile && (scalingRequired || useScaling);
+  // Una entrada analógica usa analog_input en lugar del escalado manual.
+  const scalingRequired = isReal && !analogInput && plcType !== "REAL";
+  const withScaling = isReal && !analogInput && (scalingRequired || useScaling);
+
+  function buildAi(): AnalogInputRaw | null | string {
+    if (!editAi) return savedAi;
+    if ([ai.raw_min, ai.raw_max, ai.open, ai.short].every((v) => v.trim() === "")) return null;
+    const lo = numberOrNull(ai.raw_min);
+    const hi = numberOrNull(ai.raw_max);
+    if (lo === null || hi === null) return "Indica el crudo mínimo y máximo de la entrada";
+    for (const [label, v] of [["hilo roto", ai.open], ["cortocircuito", ai.short]] as const) {
+      if (v.trim() !== "" && numberOrNull(v) === null) return `El valor de ${label} no es un número`;
+    }
+    return { raw_min: lo, raw_max: hi, open_circuit_raw: numberOrNull(ai.open), short_circuit_raw: numberOrNull(ai.short) };
+  }
 
   function build(): SignalMapping | string {
     const base: SignalMapping = {
@@ -81,7 +102,11 @@ export function MappingEditor(props: {
       if (isBool) base.bit_offset = numberOrNull(bit) ?? 0;
     }
     if (isBool) base.invert = invert;
-    if (profile) base.analog_profile = profile.id;
+    if (analogInput) {
+      const built = buildAi();
+      if (typeof built === "string") return built;
+      if (built) base.analog_input = built;
+    }
     if (withScaling) {
       const vals = [sc.si_min, sc.si_max, sc.raw_min, sc.raw_max].map(numberOrNull);
       if (vals.some((v) => v === null)) return "Completa el escalado (SI y crudo, mínimo y máximo)";
@@ -144,25 +169,8 @@ export function MappingEditor(props: {
           <option value="plcsim">PLCSIM Advanced (variable)</option>
         </select>
       </Filter>
-      {analogSensor && (
-        <Filter label="Perfil analógico">
-          <select value={profileId} onChange={(e) => setProfileId(e.target.value)}>
-            <option value="">Escalado manual</option>
-            {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-        </Filter>
-      )}
-      {profile && signal.range_min != null && (
-        <p className="hint">
-          Señal {signal.electrical_signal === "0-10V" ? "0-10 V" : "4-20 mA"} · escala {signal.range_min} … {signal.range_max}{" "}
-          {signal.unit} ↔ crudo {profile.raw_min} … {profile.raw_max} ({profile.plc_type}).{" "}
-          {signal.electrical_signal === "0-10V"
-            ? "Con 0-10 V la rotura no se detecta: el PLC lee el inicio de escala."
-            : `Hilo roto → ${profile.open_circuit_raw ?? "no escribe"} · cortocircuito → ${profile.short_circuit_raw ?? "no escribe"}.`}
-        </p>
-      )}
       <Filter label="Tipo PLC">
-        <select value={plcType} onChange={(e) => setPlcType(e.target.value)} disabled={isBool || Boolean(profile)}>
+        <select value={plcType} onChange={(e) => setPlcType(e.target.value)} disabled={isBool}>
           {(isBool ? ["BOOL"] : REAL_TYPES).map((t) => <option key={t}>{t}</option>)}
         </select>
       </Filter>
@@ -189,7 +197,38 @@ export function MappingEditor(props: {
           <input type="checkbox" checked={invert} onChange={(e) => setInvert(e.target.checked)} /> Polaridad invertida (NC)
         </label>
       )}
-      {isReal && !profile && !scalingRequired && (
+      {analogInput && (
+        <>
+          <p className="hint">
+            Entrada {signal.electrical_signal === "0-10V" ? "0-10 V" : "4-20 mA"} · escala {signal.range_min} …{" "}
+            {signal.range_max} {signal.unit} ↔ crudo del PLC.{" "}
+            {signal.electrical_signal === "0-10V"
+              ? "Con 0-10 V la rotura no se detecta (el PLC lee el inicio de escala): no se usan los valores de fallo."
+              : "Con 4-20 mA, al romperse el hilo o haber cortocircuito se escribe su valor de fallo."}
+          </p>
+          {editAi ? (
+            <>
+              <div className="tab-actions" style={{ justifyContent: "flex-start" }}>
+                <button className="btn" onClick={() => { setAi(S7_1500_AI); setPlcType("INT"); }}>
+                  Valores típicos S7-1500
+                </button>
+              </div>
+              <Filter label="Crudo mín.">{num(ai.raw_min, (v) => setAi({ ...ai, raw_min: v }), "p. ej. 0")}</Filter>
+              <Filter label="Crudo máx.">{num(ai.raw_max, (v) => setAi({ ...ai, raw_max: v }), "p. ej. 27648")}</Filter>
+              <Filter label="Hilo roto">{num(ai.open, (v) => setAi({ ...ai, open: v }), "vacío = no escribir")}</Filter>
+              <Filter label="Cortocircuito">{num(ai.short, (v) => setAi({ ...ai, short: v }), "vacío = no escribir")}</Filter>
+            </>
+          ) : (
+            <p className="hint">
+              {savedAi
+                ? `Crudo ${savedAi.raw_min} … ${savedAi.raw_max} · hilo roto → ${savedAi.open_circuit_raw ?? "no escribe"} · cortocircuito → ${savedAi.short_circuit_raw ?? "no escribe"}.`
+                : "Sin crudo ni valores de fallo."}{" "}
+              Se configuran en Equipos → {signal.id} → pestaña PLC.
+            </p>
+          )}
+        </>
+      )}
+      {isReal && !analogInput && !scalingRequired && (
         <label className="hint">
           <input type="checkbox" checked={useScaling} onChange={(e) => setUseScaling(e.target.checked)} /> Aplicar escalado
         </label>
@@ -204,14 +243,13 @@ export function MappingEditor(props: {
             <input type="checkbox" checked={sc.clamp} onChange={(e) => setSc({ ...sc, clamp: e.target.checked })} /> Saturar al rango
           </label>
           <p className="hint">
-            Unidad SI interna de la señal: <b>{signal.unit ?? "—"}</b>. Para entradas analógicas de un PLC
-            concreto, mejor un perfil: se edita una vez para todas las señales.
+            Unidad SI interna de la señal: <b>{signal.unit ?? "—"}</b>.
           </p>
         </>
       )}
       {isReal && !command && (
         <Filter label="Crudo si mala">
-          {num(badRaw, setBadRaw, profile ? "vacío = valores del perfil" : "vacío = no escribir")}
+          {num(badRaw, setBadRaw, analogInput ? "vacío = valores de fallo de la entrada" : "vacío = no escribir")}
         </Filter>
       )}
       {!command && (

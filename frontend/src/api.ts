@@ -2,7 +2,6 @@ import type {
   ComponentType,
   Connection,
   MappingView,
-  AnalogProfile,
   SignalMapping,
   Plant,
   Signal,
@@ -89,10 +88,6 @@ export const api = {
     request<MappingView>("PUT", `/mapping/signals/${encodeURIComponent(m.signal_id)}`, m),
   deleteMapping: (signalId: string) =>
     request<void>("DELETE", `/mapping/signals/${encodeURIComponent(signalId)}`),
-  saveProfile: (p: AnalogProfile) =>
-    request<MappingView>("PUT", `/mapping/analog-profiles/${encodeURIComponent(p.id)}`, p),
-  deleteProfile: (id: string) =>
-    request<void>("DELETE", `/mapping/analog-profiles/${encodeURIComponent(id)}`),
   mappingValidation: () => request<ValidationReport>("GET", "/mapping/validate"),
   plc: () => request<PlcStatus>("GET", "/plc"),
   plcConfig: () => request<PlcSettings>("GET", "/plc/config"),

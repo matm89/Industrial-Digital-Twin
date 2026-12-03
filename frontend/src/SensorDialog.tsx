@@ -48,8 +48,11 @@ export function SensorDialog(props: {
   component: Component;
   existing?: { digital: boolean; sensor: Obj };
   schemas: Schemas;
+  /** Alta desde la lista de Equipos: solo entrada analógica (transmisor). */
+  analogOnly?: boolean;
   onClose: () => void;
-  onDone: () => void | Promise<void>;
+  /** id del sensor guardado; undefined si se eliminó. */
+  onDone: (id?: string) => void | Promise<void>;
 }) {
   const { component: comp, existing, schemas } = props;
   const [digital, setDigital] = useState(existing?.digital ?? false);
@@ -160,7 +163,7 @@ export function SensorDialog(props: {
     try {
       if (existing && existing.digital === digital) await api.updateSensor(digital, body);
       else await api.createSensor(digital, body);
-      await props.onDone();
+      await props.onDone(String(body.id));
     } catch (e) {
       setError(describeError(e));
     }
@@ -178,7 +181,13 @@ export function SensorDialog(props: {
 
   return (
     <Modal
-      title={existing ? `Sensor ${String(existing.sensor.id)}` : `Nuevo sensor en ${comp.id}`}
+      title={
+        existing
+          ? `${existing.digital ? "Sensor" : "Entrada analógica"} ${String(existing.sensor.id)}`
+          : props.analogOnly
+            ? `Nueva entrada analógica que mide ${comp.id}`
+            : `Nuevo sensor en ${comp.id}`
+      }
       onClose={props.onClose}
       footer={
         <>
@@ -199,10 +208,10 @@ export function SensorDialog(props: {
       }
     >
       {error && <Message kind="err">{error}</Message>}
-      {!existing && (
+      {!existing && !props.analogOnly && (
         <Filter label="Clase">
           <select value={digital ? "digital" : "analog"} onChange={(e) => switchDigital(e.target.value === "digital")}>
-            <option value="analog">Analógico (transmisor)</option>
+            <option value="analog">Entrada analógica (transmisor)</option>
             <option value="digital">Digital (interruptor)</option>
           </select>
         </Filter>

@@ -1,8 +1,8 @@
-# 24 — Tipo de señal analógica, perfiles de PLC y averías digitales (v0.13.0)
+# 24 — Entradas analógicas (señal, crudo y fallos) y averías digitales (v0.13.0–v0.15.0)
 
 Desde la v0.13.0, cada entrada analógica tiene un tipo de señal (4-20 mA o 0-10 V) que cambia lo
-que ve el PLC cuando falla la línea. Además, el valor que llega al PLC en caso de fallo se configura
-por PLC mediante perfiles del mapping. Los interruptores (presostatos y flujostatos) pueden
+que ve el PLC cuando falla la línea. Desde la v0.15.0, las entradas son elementos propios de la
+lista de Equipos y cada una lleva su crudo y sus valores de fallo. Los interruptores (presostatos y flujostatos) pueden
 averiarse quedándose bloqueados.
 
 ## Entrada analógica: `signal`
@@ -29,53 +29,62 @@ lea un valor bueno.
 El runner se las pasa al puente (`write_feedback(values, line_faults)`) para que elija el valor de
 fallo.
 
-## Perfiles de entrada analógica (mapping)
+## Entradas analógicas de planta en Equipos (v0.15.0)
 
-Cada PLC ve las entradas analógicas a su manera: el S7-1500 usa 0…27648; otros PLC usan 0…65535 o
-un REAL en unidades de ingeniería por OPC UA. Por eso el perfil vive en el mapping, no en el sensor.
+Hay dos tipos de sensor:
+
+- **Sensores de los equipos.** Los usa la simulación para parar los equipos de forma autónoma:
+  la protección por sobrepresión del motor y los disparos de aspiración y descarga del compresor.
+  Son parámetros del propio equipo.
+- **Entradas analógicas de planta** (PT, FT, LT, TT…). Son la instrumentación que lee el PLC:
+  - aparecen en la lista de Equipos con el tipo «Entrada analógica»;
+  - se crean con «+» → «Entrada analógica». Primero se elige el equipo que miden y después el
+    transmisor, la señal y la escala;
+  - también salen en la pestaña Sensores del equipo medido, con un enlace a su ficha.
+
+La ficha de una entrada tiene estas pestañas:
+
+| Pestaña | Contenido |
+|---|---|
+| Parámetros | Transmisor, enlace, señal y escala |
+| PLC | Dirección, crudo y valores de fallo |
+| Simulación | Modo, valor simulado, curva y fallos |
+| Señales | La señal que va al PLC |
+
+En el dominio siguen siendo `plant.sensors`: la lista de Equipos es solo una vista.
+
+### Crudo y valores de fallo de cada entrada: `analog_input`
+
+En la v0.15.0 se quitaron los perfiles compartidos de la v0.13.0. Ahora cada entrada lleva sus
+propios valores en el mapping de su señal:
 
 ```json
 {
-  "id": "s7-1500-ai",
-  "name": "S7-1500 entrada analógica",
-  "plc_type": "INT",
-  "raw_min": 0,
-  "raw_max": 27648,
-  "open_circuit_raw": 32767,
-  "short_circuit_raw": 32767
+  "signal_id": "03-LT-101", "transport": "s7", "direction": "twin_to_plc", "plc_type": "INT",
+  "area": "M", "byte_offset": 10,
+  "analog_input": {"raw_min": 0, "raw_max": 27648, "open_circuit_raw": 32767, "short_circuit_raw": 32767}
 }
 ```
 
-- `MappingSet.analog_profiles` guarda los perfiles. Un mapping nuevo trae el de S7-1500 como
-  **ejemplo editable**. Sus valores de fallo (7FFFh) dependen del módulo y de si el diagnóstico
-  está activado, así que hay que comprobarlos contra el módulo real.
-- Una señal con `analog_profile` no lleva `scaling`: el puente construye el escalado
-  `range_min…range_max` (SI del sensor) ↔ `raw_min…raw_max`. Si se cambia el perfil, cambian todas
-  las señales que lo usan.
+- Se editan en Equipos → entrada → PLC. Mapping PLC solo los muestra: allí se edita la dirección.
+  Los valores se guardan en el mapping (CLAUDE.md: los escalados salen del mapping configurable).
+- La escala SI (`range_min…range_max`) se toma siempre de la entrada y no se copia en el mapping.
+  Si cambia la escala, el escalado la sigue.
+- El botón «Valores típicos S7-1500» rellena 0…27648 y 32767. Solo se aplica si se pulsa.
+  Hay que comprobarlo contra el módulo real: depende del módulo y de si el diagnóstico está
+  activado.
 - Valor escrito con medida mala:
   1. el `bad_raw` de la señal, si existe;
-  2. si no, `open_circuit_raw` o `short_circuit_raw` del perfil, según el fallo de línea;
+  2. si no, `open_circuit_raw` o `short_circuit_raw`, según el fallo de línea;
   3. si no hay ninguno, no se escribe (`bad_quality`).
-- Con 0-10 V el perfil no interviene en los fallos: la medida es buena y se escribe el crudo de
-  `range_min`.
+- Con 0-10 V la medida es buena y se escribe el crudo de `range_min`.
 - Validación:
-  - Errores de modelo, que la API devuelve como 422 `mapping_invalid`:
-    - ids de perfil duplicados;
-    - un perfil inexistente;
-    - un `plc_type` del mapping distinto del del perfil;
-    - un perfil junto a `scaling`;
-    - un perfil en BOOL;
-    - crudo o valores de fallo fuera del rango del tipo.
-  - Contra la planta: `profile_needs_analog_sensor` (solo se aplica a sensores analógicos).
-- Las señales de sensores analógicos (`GET /plant/signals`) exponen `range_min`, `range_max` y
-  `electrical_signal`, para que el FE y el puente sepan la escala.
-
-API (`/api/v1/mapping`):
-
-| Método | Ruta | Respuesta |
-|---|---|---|
-| `PUT` | `/analog-profiles/{id}` | Crea o cambia el perfil y revalida el mapping |
-| `DELETE` | `/analog-profiles/{id}` | 204 si se borra; 404 si no existe; 409 `profile_in_use` si alguna señal lo usa |
+  - errores de modelo (422 `mapping_invalid`): `analog_input` junto a `scaling`, en BOOL, crudo
+    igual en mínimo y máximo, o valores fuera del rango del tipo;
+  - contra la planta: `analog_input_needs_sensor` (solo para entradas analógicas).
+- Las señales de las entradas (`GET /plant/signals`) exponen `range_min`, `range_max` y
+  `electrical_signal`.
+- Al borrar una entrada desde Equipos también se quita su mapping.
 
 ## Entradas digitales
 
@@ -117,5 +126,5 @@ del PLC.
 
 - Rango extendido de 4-20 mA (NAMUR NE43, 3,8…20,5 mA) antes de saturar.
 - Retardo configurable de conmutación en los interruptores.
-- Comprobar los valores de fallo del perfil S7-1500 contra el módulo real (PLCSIM Advanced no simula
+- Comprobar los valores típicos S7-1500 (rotura y cortocircuito) contra el módulo real (PLCSIM Advanced no simula
   la rotura de hilo).

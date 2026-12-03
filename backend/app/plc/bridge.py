@@ -6,11 +6,11 @@
 Política de escritura (CLAUDE.md: sin escrituras al PLC por defecto): escribir exige **dos**
 permisos: ``write_enabled`` en el puente (desactivado por defecto) y ``access="write_allowed"``
 en el mapping de cada señal. Nunca se reutiliza una medida antigua: una medida mala escribe
-``bad_raw`` si el mapping lo define; si no, con perfil analógico y fallo de línea, el valor de
-rotura o cortocircuito del perfil; y si no hay nada de eso, no escribe nada.
+``bad_raw`` si el mapping lo define; si no, con ``analog_input`` y fallo de línea, su valor de
+rotura o cortocircuito; y si no hay nada de eso, no escribe nada.
 
-Una señal con ``analog_profile`` usa como escalado la escala del sensor (SI) ↔ el crudo del
-perfil; así, cambiar de PLC es editar el perfil, no cada señal.
+Una señal con ``analog_input`` usa como escalado la escala de la entrada analógica (SI, tomada
+de la planta) ↔ el crudo ``raw_min..raw_max`` de su mapping.
 
 ``s7`` accede a marcas/DB por bytes (``PlcMemory``); ``opcua`` (NodeId) y ``plcsim`` (nombre
 simbólico en PLCSIM Advanced) acceden a variables tipadas (``NodeAccess``).
@@ -34,7 +34,7 @@ from app.mapping.codec import (
     set_bit,
     si_to_raw,
 )
-from app.mapping.models import AnalogProfile, MappingSet, Scaling, SignalMapping
+from app.mapping.models import AnalogInput, MappingSet, Scaling, SignalMapping
 from app.mapping.validate import validate_mapping
 from app.plc.memory import NodeAccess, PlcCommError, PlcMemory, PlcMemoryError
 
@@ -82,22 +82,21 @@ class MappingBridge:
         self._symbolic: dict[str, NodeAccess | None] = {"opcua": nodes, "plcsim": tags}
         self.write_enabled = write_enabled
         by_id = {sig.id: sig for sig in signals}
-        self._profiles: dict[str, AnalogProfile] = {}
+        self._analog: dict[str, AnalogInput] = {}
         resolved: list[SignalMapping] = []
         for m in mapping.mappings:
-            if m.analog_profile is not None:
-                prof = mapping.profile(m.analog_profile)
+            ai = m.analog_input
+            if ai is not None:
                 sig = by_id[m.signal_id]
-                assert prof is not None and sig.range_min is not None
-                assert sig.range_max is not None
-                self._profiles[m.signal_id] = prof
+                assert sig.range_min is not None and sig.range_max is not None
+                self._analog[m.signal_id] = ai
                 m = m.model_copy(
                     update={
                         "scaling": Scaling(
                             si_min=sig.range_min,
                             si_max=sig.range_max,
-                            raw_min=prof.raw_min,
-                            raw_max=prof.raw_max,
+                            raw_min=ai.raw_min,
+                            raw_max=ai.raw_max,
                         )
                     }
                 )
@@ -258,12 +257,12 @@ class MappingBridge:
     ) -> float | None:
         if value is None or (isinstance(value, float) and not math.isfinite(value)):
             if m.bad_raw is not None:
-                return m.bad_raw  # el valor propio de la señal manda sobre el del perfil
-            prof = self._profiles.get(m.signal_id)
-            if prof is not None and fault == "open_circuit":
-                return prof.open_circuit_raw
-            if prof is not None and fault == "short_circuit":
-                return prof.short_circuit_raw
+                return m.bad_raw  # el valor genérico de la señal manda
+            ai = self._analog.get(m.signal_id)
+            if ai is not None and fault == "open_circuit":
+                return ai.open_circuit_raw
+            if ai is not None and fault == "short_circuit":
+                return ai.short_circuit_raw
             return None  # no hay nada fiable que escribir
         raw, _ = si_to_raw(m.scaling, float(value))
         return raw
