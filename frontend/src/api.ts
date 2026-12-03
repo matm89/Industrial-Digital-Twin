@@ -17,6 +17,7 @@ import type {
   PlcStatus,
   SensorKindInfo,
   ForcingsView,
+  VersionInfo,
 } from "./types";
 import { loadSchemas } from "./schema";
 
@@ -49,6 +50,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 }
 
 export const api = {
+  version: () => request<VersionInfo>("GET", "/version"),
   plant: () => request<Plant>("GET", "/plant"),
   validation: () => request<ValidationReport>("GET", "/plant/validation"),
   signals: () => request<Signal[]>("GET", "/plant/signals"),

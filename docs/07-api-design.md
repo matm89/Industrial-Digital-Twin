@@ -14,7 +14,7 @@ reservado como separador).
 
 | Grupo | Endpoints |
 | --- | --- |
-| Salud | `GET /health` |
+| Salud y versión | `GET /health` · `GET /version` (backend y última Release de GitHub) |
 | Planta | `GET\|PUT /plant` · `GET /plant/validation` · `POST /plant/validate` · `GET /plant/signals` · `GET /plant/process-variables` |
 | Componentes | `GET\|POST /plant/components` · `POST /plant/components/from-template` · `GET\|PUT\|DELETE /plant/components/{id}` |
 | Conexiones | `GET\|POST /plant/connections` · `DELETE /plant/connections/{id}` |

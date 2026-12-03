@@ -14,8 +14,29 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
   pendiente; falta incorporar `infra/` del laboratorio al repositorio. Documentada en doc 22.
 - Probar contra OpenPLC y un S7-1500 real; OPC UA con certificados y suscripciones.
 - Sensores de operador/conexión y sensores sin equipo desde la UI (los forzados ya están); importador de P&ID (derivaciones en T).
-- Empaquetado como .exe/Linux (PyInstaller + pywebview): aplazado hasta tener un MVP aceptable
-  con BE y FE.
+
+## [0.12.0] - 2026-12-03
+
+### Añadido
+- **Ejecutables** de un solo fichero para Windows (`IndustrialTwin-windows-x64.exe`) y Linux
+  (`IndustrialTwin-linux-x64`) con backend, frontend y adaptadores S7comm/OPC UA (PyInstaller,
+  `packaging/IndustrialTwin.spec`, lanzador `app/desktop.py`). Abren el navegador y guardan los datos
+  en la carpeta del usuario. Se usa el navegador del sistema en lugar de pywebview.
+- **Autoactualización** al arrancar desde la última Release de GitHub, con verificación SHA-256;
+  sin red o con la suma incorrecta sigue con la versión actual (`--no-update`,
+  `ITWIN_AUTO_UPDATE=false`). Nunca interrumpe una simulación en marcha.
+- **Workflow de Release** (`.github/workflows/release.yml`): con una etiqueta `vX.Y.Z` comprueba
+  versiones, pasa ruff/mypy/pytest y el build del FE, compila en Windows y Linux y publica la Release.
+- `GET /api/v1/version`: versión del backend y última Release de GitHub (consulta en segundo plano,
+  caché de 1 h; `ITWIN_UPDATE_CHECK=false` la desactiva).
+- Frontend: la cabecera muestra **BE v · FE v · GitHub v** junto a «Backend conectado», avisa si BE y
+  FE no coinciden y enlaza a la Release nueva.
+- Doc `docs/23-empaquetado-y-actualizacion.md`.
+
+### Cambiado
+- Versión única: `backend/app/__init__.py` (lo lee `pyproject.toml`) y `frontend/package.json`
+  (lo inyecta Vite); un test exige que coincidan. El backend pasa de 0.1.0 a 0.12.0.
+- Tests: 553 → 576.
 
 ## [0.11.5] - 2026-12-02
 

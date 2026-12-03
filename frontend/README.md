@@ -15,7 +15,9 @@ Con el backend en marcha (`uvicorn app.main:app` desde `backend/`).
 npm run build      # genera frontend/dist
 ```
 FastAPI sirve `frontend/dist` en `/` (variable `ITWIN_STATIC_DIR` para otra ruta). Las rutas son
-relativas (`base: "./"`), de modo que el mismo build sirve para el empaquetado en .exe/Linux.
+relativas (`base: "./"`), de modo que el mismo build va dentro del ejecutable .exe/Linux
+(`docs/23-empaquetado-y-actualizacion.md`). La cabecera muestra las versiones de BE, FE y la última
+de GitHub (`GET /api/v1/version`); la del FE sale de `package.json`.
 
 ## Pantallas
 - **Equipos**: maestro–detalle (filtros, lista, cabecera, pestañas Señales/Parámetros (editables)/Sensores (alta, edición, borrado)/Conexiones, alta desde plantilla, borrado, alta/borrado de conexiones).

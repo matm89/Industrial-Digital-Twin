@@ -3,6 +3,7 @@
 <p align="center">
   <em>Simula el proceso físico de un banco industrial y cierra el lazo con un PLC S7-1500 por S7comm u OPC UA.</em><br>
   <a href="https://github.com/matm89/Industrial-Digital-Twin">Ver repositorio</a> •
+  <a href="#-ejecutable-exe--linux-sin-instalar-nada">Descargar .exe / Linux</a> •
   <a href="#-instalación">Instalación</a> •
   <a href="#-funcionalidades">Funcionalidades</a> •
   <a href="#-todos-y-próximos-pasos">TODO</a>
@@ -62,7 +63,45 @@ Motor de simulación ↔ Mapping y puente ↔ Enlace PLC (hilo propio) ↔ Adapt
 
 ---
 
-## 🧩 Instalación
+## 💾 Ejecutable (.exe / Linux): sin instalar nada
+
+La forma más rápida de lanzarlo, sin Python ni Node: descarga el ejecutable de la
+[última Release](https://github.com/matm89/Industrial-Digital-Twin/releases/latest).
+
+| Sistema | Fichero |
+| ------- | ------- |
+| 🪟 Windows 10/11 x64 | `IndustrialTwin-windows-x64.exe` |
+| 🐧 Linux x64 (Ubuntu 22.04, Debian 12 o posterior) | `IndustrialTwin-linux-x64` |
+
+```powershell
+# Windows: doble clic en el .exe, o desde una consola:
+.\IndustrialTwin-windows-x64.exe
+```
+
+```bash
+# Linux
+chmod +x IndustrialTwin-linux-x64
+./IndustrialTwin-linux-x64
+```
+
+Se abre el navegador en `http://127.0.0.1:8000`; la consola muestra el log y **cerrarla detiene el
+gemelo**. Opciones: `--port 8100`, `--no-browser`, `--no-update`, `--version`.
+
+- 🔄 **Se actualiza solo**: al arrancar busca una Release más nueva en GitHub, la descarga, comprueba
+  su SHA-256 y se reinicia con ella. Sin red, sigue con la versión que tiene. Nunca se actualiza con
+  una simulación en marcha: si sale una versión con la app abierta, la cabecera muestra
+  «⬆ GitHub vX.Y.Z» y basta con reiniciarla.
+- 💾 Los datos se guardan fuera del ejecutable (`%LOCALAPPDATA%\IndustrialTwin\data` o
+  `~/.local/share/industrial-twin`), así que sobreviven a las actualizaciones.
+- ⚠️ El `.exe` no está firmado: la primera vez Windows SmartScreen puede avisar
+  («Más información → Ejecutar de todas formas»).
+
+Detalle, publicación de versiones y compilación local en
+[`docs/23-empaquetado-y-actualizacion.md`](docs/23-empaquetado-y-actualizacion.md).
+
+---
+
+## 🧩 Instalación (desarrollo)
 
 ### 1️⃣ Clonar el repositorio
 
@@ -97,6 +136,8 @@ ITWIN_HOST=127.0.0.1
 ITWIN_PORT=8000
 ITWIN_CORS_ORIGINS=["http://localhost:5173"]
 ITWIN_DATA_DIR=./data      # vacío = solo memoria
+ITWIN_UPDATE_CHECK=true    # la API consulta la última Release de GitHub
+ITWIN_AUTO_UPDATE=true     # solo ejecutable: actualizarse al arrancar
 ```
 
 > Nunca incluyas credenciales reales; mantén `.env.example` al día.
@@ -105,10 +146,18 @@ ITWIN_DATA_DIR=./data      # vacío = solo memoria
 
 ```bash
 cd backend
-ruff check . ; ruff format --check . ; mypy app ; pytest     # 553 tests
+ruff check . ; ruff format --check . ; mypy app ; pytest     # 576 tests
 ```
 
-### 6️⃣ Sondeo de un PLC (solo lectura)
+### 6️⃣ Publicar una versión (genera el .exe y el binario Linux)
+
+```bash
+# 1. Subir la versión en backend/app/__init__.py y frontend/package.json + sección en CHANGELOG.md
+git tag v0.12.0 && git push origin v0.12.0
+# 2. GitHub Actions pasa los tests, compila en Windows y Linux y publica la Release
+```
+
+### 7️⃣ Sondeo de un PLC (solo lectura)
 
 ```bash
 python -m app.plc.probe --help     # s7 | opcua; nunca escribe
@@ -128,6 +177,7 @@ python -m app.plc.probe --help     # s7 | opcua; nunca escribe
 ✅ Adaptadores S7comm y OPC UA verificados con servidores de software
 ✅ Selector de unidad en cada parámetro (Pa/bar/psi, K/°C/°F, kW, L…)
 ✅ Persistencia en JSON y API documentada con OpenAPI
+✅ Ejecutables .exe / Linux con autoactualización desde las Releases de GitHub
 ❎ Prueba con PLC real / OpenPLC (pendiente)
 ❎ OPC UA con certificados y suscripciones (pendiente)
 ```
@@ -157,9 +207,11 @@ Industrial-Digital-Twin/
 │   └── tests/
 ├── frontend/             # React + TypeScript (Vite)
 │   └── src/
-├── docs/                 # Diseño (01–10) y notas de implementación (11–22)
+├── packaging/            # Spec de PyInstaller y lanzador del ejecutable
+├── .github/workflows/    # Release: compila .exe y binario Linux con cada etiqueta vX.Y.Z
+├── docs/                 # Diseño (01–10) y notas de implementación (11–23)
 ├── prompts/              # Prompts de arranque para Claude Code
-├── CHANGELOG.md          # Registro de cambios (hoy v0.11.5)
+├── CHANGELOG.md          # Registro de cambios (hoy v0.12.0)
 └── README.md
 ```
 
@@ -177,7 +229,8 @@ Industrial-Digital-Twin/
 | 🖥️ Frontend        | Sensores de operador/conexión y sensores sin equipo desde UI  | 🔜 Planificado |
 | 📡 Comunicación    | Telemetría por WebSocket (hoy sondeo cada 0,5 s)              | 🔜 Planificado |
 | 📐 Importador      | Importar P&ID (derivaciones en T)                             | 🔜 Planificado |
-| 📦 Empaquetado     | `.exe` / Linux (tras un MVP aceptable)                        | ⏳ Aplazado    |
+| 📦 Empaquetado     | `.exe` / Linux con autoactualización                          | ✅ Hecho       |
+| 🔏 Empaquetado     | Firma de código del `.exe` (evita el aviso de SmartScreen)    | 🔜 Planificado |
 | 🧹 Calidad         | Corregir 3 avisos de `mypy` en tests; test automático de unidades del FE | 🔜 Planificado |
 
 ---

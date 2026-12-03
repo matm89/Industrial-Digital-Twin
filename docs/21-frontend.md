@@ -21,14 +21,12 @@
 
 Sondeo cada 0,5 s (`GET /simulation` y `/signals`); WebSocket queda para más adelante.
 
-## Empaquetado como aplicación de escritorio (pendiente)
+## Empaquetado como aplicación de escritorio (0.12.0)
 
-Plan: **PyInstaller** empaqueta backend + `frontend/dist` en un único ejecutable y **pywebview**
-abre la ventana nativa (WebView2 en Windows, WebKitGTK en Linux), sin instalar Python ni Node.
-El FastAPI arranca en `127.0.0.1` con un puerto libre y `ITWIN_DATA_DIR` en la carpeta de datos del
-usuario. Alternativa si se quiere un binario más pequeño: Tauri con el backend como sidecar.
-Pasos: spec de PyInstaller, selección de puerto, cierre limpio (el runner ya se detiene al apagar),
-build en Windows y Linux (PyInstaller no compila de uno a otro).
+Hecho con **PyInstaller** (backend + `frontend/dist` en un único ejecutable) y el navegador del
+sistema en lugar de pywebview; con autoactualización desde las Releases de GitHub. Detalle y
+decisiones en `docs/23-empaquetado-y-actualizacion.md`. La cabecera muestra las versiones del BE,
+del FE y la última publicada en GitHub.
 
 ## Editor de mapping y conexiones (0.5.0)
 

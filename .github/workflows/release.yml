@@ -1,0 +1,115 @@
+# Compila el .exe (Windows) y el binario Linux y los publica como Release de GitHub.
+# Se dispara al subir una etiqueta vX.Y.Z que coincida con app.__version__ y frontend/package.json.
+# Lanzado a mano (workflow_dispatch) solo compila y deja los binarios como artefactos.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Versión de la etiqueta = versión del código
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: |
+          BE=$(python -c "import re;print(re.search(r'__version__ = \"(.+)\"', open('backend/app/__init__.py').read())[1])")
+          FE=$(node -p "require('./frontend/package.json').version")
+          echo "etiqueta=${GITHUB_REF_NAME} backend=${BE} frontend=${FE}"
+          test "${GITHUB_REF_NAME}" = "v${BE}" && test "${BE}" = "${FE}"
+      - name: Backend (ruff, mypy, pytest)
+        working-directory: backend
+        run: |
+          pip install -e ".[dev]"
+          ruff check . && ruff format --check . && mypy app && pytest -q
+      - name: Frontend (tsc + build)
+        working-directory: frontend
+        run: npm ci && npm run build
+
+  build:
+    needs: check
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            asset: IndustrialTwin-windows-x64
+            file: IndustrialTwin-windows-x64.exe
+          - os: ubuntu-22.04 # glibc 2.35: el binario funciona en distribuciones de 2022 en adelante
+            asset: IndustrialTwin-linux-x64
+            file: IndustrialTwin-linux-x64
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Frontend
+        working-directory: frontend
+        run: npm ci && npm run build
+      - name: PyInstaller
+        env:
+          ITWIN_ASSET_NAME: ${{ matrix.asset }}
+        run: |
+          pip install -e "backend[desktop]"
+          pyinstaller --noconfirm --clean packaging/IndustrialTwin.spec
+      - name: Prueba de humo y SHA-256
+        working-directory: dist
+        run: |
+          ./${{ matrix.file }} --version
+          sha256sum "${{ matrix.file }}" > "${{ matrix.file }}.sha256"
+          cat "${{ matrix.file }}.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: |
+            dist/${{ matrix.file }}
+            dist/${{ matrix.file }}.sha256
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+      - name: Notas desde CHANGELOG.md
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          awk -v v="$V" '$0 ~ "^## \\[" v "\\]" {on=1; next} /^## \[/ {on=0} on' CHANGELOG.md > notes.md
+          test -s notes.md || echo "Versión ${V}" > notes.md
+      - name: Publicar Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la assets
+          gh release create "${GITHUB_REF_NAME}" assets/* \
+            --title "Industrial Twin ${GITHUB_REF_NAME}" --notes-file notes.md

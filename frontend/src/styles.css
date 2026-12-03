@@ -30,6 +30,13 @@ body { font: 12px/1.35 var(--font); color: var(--text); background: #fff; }
 .topbar a.active { color: #fff; border-bottom-color: #fff; font-weight: 600; }
 .topbar .spacer { flex: 1; }
 .conn { font-size: 11px; color: #dcebf8; }
+.ver {
+  font-size: 11px; color: #dcebf8; margin-left: 8px; padding-left: 8px; border-left: 1px solid rgba(255,255,255,.3);
+  white-space: nowrap;
+}
+.topbar a.ver { padding: 0 0 0 8px; border-bottom: 0; }
+.ver-warn { color: #ffd27a; }
+.topbar a.ver-new { color: #ffd27a; font-weight: 600; text-decoration: underline; }
 
 .page { flex: 1; min-height: 0; display: flex; }
 .side {

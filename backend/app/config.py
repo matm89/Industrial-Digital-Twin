@@ -16,6 +16,10 @@ class Settings(BaseSettings):
     data_dir: Path | None = None  # None = solo en memoria; con valor, persiste en JSON
     # Frontend compilado (``npm run build``). Por defecto, ``frontend/dist`` del repositorio.
     static_dir: Path | None = DEFAULT_STATIC_DIR
+    # Releases de GitHub: consulta de la última versión (API) y autoactualización del ejecutable.
+    update_repo: str = "matm89/Industrial-Digital-Twin"
+    update_check: bool = True  # la API consulta la última Release (solo lectura)
+    auto_update: bool = True  # el ejecutable se actualiza al arrancar
 
 
 def get_settings() -> Settings:

@@ -10,6 +10,7 @@ __pycache__/
 _to_delete/
 data/
 dist/
+build/
 frontend/dist/
 frontend/node_modules/
 node_modules/

@@ -19,8 +19,11 @@
 2. **Siguiente.** Sensores de operador y de conexión desde la interfaz, importador de P&ID
    (derivaciones en T), streaming por WebSocket y prueba con S7-1500 real o PLCSIM Advanced.
    *Puerta 2: MVP aceptable con backend y frontend.*
-3. **Después.** Empaquetado .exe/Linux, OPC UA con certificados y suscripciones, cambio de mapping
+3. **Después.** OPC UA con certificados y suscripciones, cambio de mapping
    sin reconectar e integración con WinCC Unified.
+
+Hecho fuera de orden: ejecutables .exe/Linux con autoactualización desde GitHub (0.12.0,
+`docs/23-empaquetado-y-actualizacion.md`).
 
 El detalle y las decisiones están en `CHANGELOG.md` y `docs/22-conectividad-plc-real.md`.
 

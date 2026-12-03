@@ -14,6 +14,9 @@ ruff check . ; ruff format --check . ; mypy app ; pytest
 Extras opcionales: `[s7]` (python-snap7) y `[opcua]` (asyncua). Sin ellos el backend arranca y la
 conexión con el PLC informa del transporte no disponible.
 
+Ejecutable: `python -m app.desktop --no-update` arranca como lo hace el .exe; el extra `[desktop]`
+trae PyInstaller para compilarlo (`docs/23-empaquetado-y-actualizacion.md`).
+
 Sondeo de solo lectura de un PLC (nunca escribe): `python -m app.plc.probe --help`.
 
 ## Endpoints (`/api/v1`)

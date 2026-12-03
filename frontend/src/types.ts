@@ -225,3 +225,19 @@ export interface ForcingsView {
   digital: DigitalForcing[];
   altered: number;
 }
+
+export type UpdateState = "disabled" | "unknown" | "checking" | "up_to_date" | "update_available" | "error";
+
+export interface VersionInfo {
+  backend: string;
+  packaged: boolean;
+  auto_update: boolean;
+  update: {
+    current: string;
+    latest: string | null;
+    state: UpdateState;
+    release_url: string | null;
+    checked_at: string | null;
+    message: string | null;
+  };
+}

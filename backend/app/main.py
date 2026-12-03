@@ -7,12 +7,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app import __version__
-from app.api import catalog, forcings, health, mapping, plant, plc, simulation
+from app.api import catalog, forcings, health, mapping, plant, plc, simulation, version
 from app.config import get_settings
 from app.errors import register_error_handlers
 from app.plc.manager import PlcManager
 from app.sim.runner import SimulationRunner
 from app.store import MappingStore, PlantStore, PlcConfigStore, TemplateStore
+from app.update import UpdateChecker
 
 
 @asynccontextmanager
@@ -36,6 +37,9 @@ def create_app() -> FastAPI:
         app.state.plant_store,
         app.state.plc_config_store,
     )
+    app.state.update_checker = UpdateChecker(
+        __version__, settings.update_repo, enabled=settings.update_check
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -44,6 +48,7 @@ def create_app() -> FastAPI:
     )
     register_error_handlers(app)
     app.include_router(health.router, prefix="/api/v1")
+    app.include_router(version.router, prefix="/api/v1")
     app.include_router(plant.router, prefix="/api/v1")
     app.include_router(catalog.router, prefix="/api/v1")
     app.include_router(mapping.router, prefix="/api/v1")
