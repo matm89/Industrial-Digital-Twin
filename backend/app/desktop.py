@@ -3,6 +3,8 @@
 1. Si hay una Release más nueva en GitHub, la descarga, verifica su SHA-256, sustituye el
    ejecutable y lo vuelve a lanzar (``--no-update`` o ``ITWIN_AUTO_UPDATE=false`` lo desactivan).
 2. Arranca el backend con el frontend compilado incluido y abre el navegador.
+3. Se cierra al cerrar la última pestaña del navegador (``--keep-running`` o
+   ``ITWIN_EXIT_ON_CLOSE=false`` lo desactivan); cerrar la consola también lo detiene.
 
 La actualización solo ocurre al arrancar, nunca con una simulación o un enlace PLC en marcha.
 Uso en desarrollo: ``python -m app.desktop --no-update``.
@@ -19,7 +21,9 @@ import sys
 import threading
 import time
 import webbrowser
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from app import __version__
 
@@ -73,10 +77,52 @@ def try_self_update() -> bool:
     return True
 
 
-def relaunch() -> None:
+RELAUNCH_ATTEMPTS = 5
+RELAUNCH_SETTLE_S = 3.0
+
+
+def relaunch(
+    *,
+    popen: Callable[..., Any] = subprocess.Popen,
+    sleep: Callable[[float], None] = time.sleep,
+    attempts: int = RELAUNCH_ATTEMPTS,
+    settle_s: float = RELAUNCH_SETTLE_S,
+) -> bool:
+    """Lanza el ejecutable recién instalado. Devuelve False si no llega a arrancar.
+
+    Recién descargado, el antivirus de Windows puede tener el ``.exe`` bloqueado unos segundos
+    mientras lo analiza: el primer intento falla («acceso denegado» o «archivo en uso») o el
+    proceso nuevo muere al arrancar. Por eso se reintenta con espera creciente y se comprueba que
+    el proceso nuevo sigue vivo pasados ``settle_s`` segundos.
+    """
     # PyInstaller (onefile): el proceso nuevo debe extraer su propio paquete, no heredar el actual.
     env = {**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"}
-    subprocess.Popen([sys.executable, *sys.argv[1:]], env=env)  # noqa: S603
+    kwargs: dict[str, Any] = {"env": env}
+    if os.name == "nt":
+        # consola propia: la del proceso actual se cierra al terminar este
+        kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_CONSOLE", 0)
+    cmd = [sys.executable, *sys.argv[1:]]
+    for attempt in range(1, attempts + 1):
+        try:
+            proc = popen(cmd, **kwargs)  # noqa: S603
+        except OSError as exc:
+            log.warning("Intento %d/%d de lanzar la nueva versión: %s", attempt, attempts, exc)
+        else:
+            try:
+                code = proc.wait(timeout=settle_s)
+            except subprocess.TimeoutExpired:
+                return True  # sigue en marcha: ha arrancado
+            if code == 0:
+                return True
+            log.warning(
+                "Intento %d/%d: la nueva versión terminó al arrancar (código %s)",
+                attempt,
+                attempts,
+                code,
+            )
+        if attempt < attempts:
+            sleep(float(attempt))
+    return False
 
 
 def open_browser_when_ready(url: str, host: str, port: int, timeout_s: float = 30.0) -> None:
@@ -99,6 +145,11 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--port", type=int, help="puerto (por defecto 8000)")
     parser.add_argument("--no-browser", action="store_true", help="no abrir el navegador")
     parser.add_argument("--no-update", action="store_true", help="no buscar actualizaciones")
+    parser.add_argument(
+        "--keep-running",
+        action="store_true",
+        help="seguir en marcha al cerrar la última pestaña del navegador",
+    )
     parser.add_argument("--version", action="version", version=f"Industrial Twin {__version__}")
     return parser.parse_args(argv)
 
@@ -108,8 +159,13 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     configure_environment(args.no_update)
     if is_frozen() and try_self_update():
-        relaunch()
-        return 0
+        if relaunch():
+            return 0
+        log.error(
+            "No se pudo lanzar la versión nueva; se continúa con la v%s. "
+            "La nueva se usará en el próximo arranque.",
+            __version__,
+        )
 
     import uvicorn
 
@@ -123,8 +179,18 @@ def main(argv: list[str] | None = None) -> int:
     log.info("Industrial Twin v%s en %s (datos en %s)", __version__, url, settings.data_dir)
     if not args.no_browser:
         open_browser_when_ready(url, "127.0.0.1" if host in {"0.0.0.0", "::"} else host, port)
-    uvicorn.run(create_app(), host=host, port=port, log_level="info")
+    app = create_app()
+    server = uvicorn.Server(uvicorn.Config(app, host=host, port=port, log_level="info"))
+    if settings.exit_on_close and not args.keep_running:
+        app.state.presence.on_idle = lambda: request_exit(server)
+        log.info("Al cerrar la última pestaña del navegador, Industrial Twin se cerrará")
+    server.run()
     return 0
+
+
+def request_exit(server: Any) -> None:
+    """Pide a uvicorn un apagado ordenado (se ejecuta el *lifespan*: PLC y simulación se paran)."""
+    server.should_exit = True
 
 
 if __name__ == "__main__":

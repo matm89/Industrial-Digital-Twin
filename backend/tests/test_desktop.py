@@ -1,6 +1,7 @@
 """Lanzador del ejecutable: entorno por defecto y argumentos (sin arrancar el servidor)."""
 
 import os
+import subprocess
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -8,7 +9,13 @@ from pathlib import Path
 import pytest
 
 from app import __version__
-from app.desktop import configure_environment, default_data_dir, parse_args
+from app.desktop import (
+    configure_environment,
+    default_data_dir,
+    parse_args,
+    relaunch,
+    request_exit,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -54,3 +61,65 @@ def test_args_and_version(capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit):
         parse_args(["--version"])
     assert __version__ in capsys.readouterr().out
+
+
+class FakeProc:
+    def __init__(self, code: int | None) -> None:
+        self.code = code
+
+    def wait(self, timeout: float) -> int:
+        if self.code is None:
+            raise subprocess.TimeoutExpired("exe", timeout)
+        return self.code
+
+
+def test_relaunch_succeeds_when_new_process_keeps_running() -> None:
+    calls: list[dict[str, object]] = []
+
+    def popen(cmd: list[str], **kwargs: object) -> FakeProc:
+        calls.append(kwargs)
+        return FakeProc(None)
+
+    assert relaunch(popen=popen, sleep=lambda s: None, settle_s=0.01)
+    assert len(calls) == 1
+    env = calls[0]["env"]
+    assert isinstance(env, dict) and env["PYINSTALLER_RESET_ENVIRONMENT"] == "1"
+
+
+def test_relaunch_retries_while_the_exe_is_locked() -> None:
+    attempts: list[int] = []
+    waits: list[float] = []
+
+    def popen(cmd: list[str], **kwargs: object) -> FakeProc:
+        attempts.append(1)
+        if len(attempts) == 1:
+            raise PermissionError("[WinError 32] archivo en uso")  # antivirus analizando
+        if len(attempts) == 2:
+            return FakeProc(1)  # muere al arrancar
+        return FakeProc(None)
+
+    assert relaunch(popen=popen, sleep=waits.append, settle_s=0.01)
+    assert len(attempts) == 3 and waits == [1.0, 2.0]
+
+
+def test_relaunch_gives_up_after_all_attempts() -> None:
+    def popen(cmd: list[str], **kwargs: object) -> FakeProc:
+        raise OSError("bloqueado")
+
+    waits: list[float] = []
+    assert not relaunch(popen=popen, sleep=waits.append, attempts=3, settle_s=0.01)
+    assert waits == [1.0, 2.0]
+
+
+def test_keep_running_flag() -> None:
+    assert parse_args(["--keep-running"]).keep_running
+    assert not parse_args([]).keep_running
+
+
+def test_request_exit_sets_uvicorn_flag() -> None:
+    class Server:
+        should_exit = False
+
+    server = Server()
+    request_exit(server)
+    assert server.should_exit
