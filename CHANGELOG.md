@@ -11,6 +11,18 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 - Probar contra OpenPLC y un S7-1500 real; OPC UA con certificados y suscripciones.
 - Sensores de operador/conexión y sensores sin equipo desde la UI (los forzados ya están); importador de P&ID (derivaciones en T).
 
+## [0.17.2] - 2026-12-04
+
+### Corregido
+- **Frontend en blanco (404) tras la autoactualización**: el ejecutable relanzado heredaba
+  `ITWIN_STATIC_DIR` del proceso anterior, que apunta a la carpeta temporal de PyInstaller de ese
+  proceso (`_MEIxxxx`), borrada al salir. El backend arrancaba pero `GET /` devolvía 404. Ahora el
+  proceso nuevo no hereda los valores por defecto del lanzador (frontend y datos) y calcula los
+  suyos; las variables `ITWIN_*` que defina el usuario se siguen respetando. Este era el «error al
+  lanzar la nueva versión» que obligaba a abrirla a mano.
+- Aviso en el log si no se encuentra el frontend compilado.
+- Tests: 681 → 683.
+
 ## [0.17.1] - 2026-12-04
 
 ### Corregido

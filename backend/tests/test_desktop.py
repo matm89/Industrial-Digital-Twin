@@ -14,6 +14,7 @@ from app.desktop import (
     default_data_dir,
     parse_args,
     relaunch,
+    relaunch_environment,
     request_exit,
 )
 
@@ -21,8 +22,9 @@ from app.desktop import (
 @pytest.fixture(autouse=True)
 def _restore_env(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     # configure_environment escribe en os.environ: monkeypatch lo deja como estaba al terminar
-    for name in ("ITWIN_DATA_DIR", "ITWIN_STATIC_DIR", "ITWIN_AUTO_UPDATE"):
-        monkeypatch.delenv(name, raising=False)
+    for name in ("ITWIN_DATA_DIR", "ITWIN_STATIC_DIR", "ITWIN_AUTO_UPDATE", "ITWIN_PORT"):
+        monkeypatch.setenv(name, "")  # registra la variable para restaurarla al terminar
+        monkeypatch.delenv(name)
     yield
 
 
@@ -123,3 +125,26 @@ def test_request_exit_sets_uvicorn_flag() -> None:
     server = Server()
     request_exit(server)
     assert server.should_exit
+
+
+def test_relaunch_does_not_inherit_the_old_bundle_paths(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # El frontend del proceso viejo vive en su carpeta _MEI, que se borra al salir: el proceso
+    # nuevo debe calcular la suya (antes heredaba la vieja y GET / daba 404).
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "_MEIPASS", str(tmp_path / "_MEI_viejo"), raising=False)
+    monkeypatch.setenv("ITWIN_PORT", "8100")  # definida por el usuario: se conserva
+    monkeypatch.setattr("app.desktop._launcher_vars", set())
+    configure_environment(no_update=False)
+    env = relaunch_environment()
+    assert "ITWIN_STATIC_DIR" not in env and "ITWIN_DATA_DIR" not in env
+    assert env["ITWIN_PORT"] == "8100"
+    assert env["PYINSTALLER_RESET_ENVIRONMENT"] == "1"
+
+
+def test_relaunch_keeps_paths_the_user_defined(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ITWIN_STATIC_DIR", "/mi/frontend")
+    monkeypatch.setattr("app.desktop._launcher_vars", set())
+    configure_environment(no_update=False)
+    assert relaunch_environment()["ITWIN_STATIC_DIR"] == "/mi/frontend"
