@@ -20,17 +20,25 @@ Cada ejecutable lleva el backend, el frontend compilado y los adaptadores S7comm
    SHA-256 con el fichero `.sha256` de la Release, se sustituye y se relanza. En Windows el `.exe`
    en uso se renombra a `.old` (no se puede sobrescribir) y se borra en el siguiente arranque.
    Sin red, si la Release no tiene el binario de su plataforma o si la suma no coincide, el ejecutable
-   **sigue con la versión actual** y lo deja en el log.
+   **sigue con la versión actual** y lo deja en el log. El relanzamiento se reintenta hasta 5 veces
+   (el antivirus puede bloquear unos segundos el `.exe` recién descargado) y se comprueba que la
+   versión nueva sigue viva a los 3 s; si no arranca, continúa la versión actual (0.17.1).
 3. Arranca FastAPI en `127.0.0.1:8000`, sirve el frontend en `/` y abre el navegador.
 4. Los datos (planta, mapping, conexión PLC) se guardan fuera del ejecutable, para que sobrevivan a
    las actualizaciones: `%LOCALAPPDATA%\IndustrialTwin\data` en Windows y
    `~/.local/share/industrial-twin` en Linux (`ITWIN_DATA_DIR` lo cambia).
+5. **Cierre** (0.17.1): cada pestaña del frontend se anuncia (`POST /api/v1/session/clients/{id}`)
+   y se despide al cerrarse (`.../close`, con `navigator.sendBeacon`). Cuando no queda ninguna
+   durante `ITWIN_CLOSE_GRACE_S` (10 s) el ejecutable se apaga de forma ordenada; una recarga no lo
+   cierra porque la página nueva se anuncia dentro del margen. Si el navegador se cuelga y no envía
+   la despedida, el ejecutable sigue abierto (se cierra con la consola). `--keep-running` o
+   `ITWIN_EXIT_ON_CLOSE=false` lo desactivan.
 
 La actualización **solo ocurre al arrancar**: nunca interrumpe una simulación ni un enlace con el
 PLC. Si se publica una versión con la aplicación abierta, la cabecera del frontend la muestra
 («⬆ GitHub vX.Y.Z») y basta con reiniciar el ejecutable.
 
-Opciones: `--port`, `--host`, `--no-browser`, `--no-update`, `--version`. Variables:
+Opciones: `--port`, `--host`, `--no-browser`, `--no-update`, `--keep-running`, `--version`. Variables:
 `ITWIN_AUTO_UPDATE=false` (no actualizar), `ITWIN_UPDATE_CHECK=false` (la API no consulta GitHub),
 `ITWIN_UPDATE_REPO` (otro repositorio `propietario/nombre`).
 

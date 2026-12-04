@@ -11,6 +11,23 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 - Probar contra OpenPLC y un S7-1500 real; OPC UA con certificados y suscripciones.
 - Sensores de operador/conexión y sensores sin equipo desde la UI (los forzados ya están); importador de P&ID (derivaciones en T).
 
+## [0.17.1] - 2026-12-04
+
+### Corregido
+- **Relanzamiento tras la autoactualización (Windows)**: el `.exe` recién descargado podía estar
+  bloqueado unos segundos por el antivirus y el lanzamiento de la versión nueva fallaba, obligando
+  a abrirlo a mano. Ahora se reintenta hasta 5 veces con espera creciente, se comprueba que el
+  proceso nuevo sigue vivo a los 3 s y se abre en su propia consola. Si aun así no arranca, se sigue
+  con la versión actual (la nueva se usa en el siguiente arranque) en lugar de terminar con error.
+
+### Añadido
+- **Cerrar el navegador cierra la aplicación**: cada pestaña se anuncia al cargar y se despide al
+  cerrarse (`navigator.sendBeacon`); sin pestañas durante 10 s el ejecutable se apaga de forma
+  ordenada (para la simulación y el enlace PLC). Una recarga no lo cierra. `--keep-running` o
+  `ITWIN_EXIT_ON_CLOSE=false` lo desactivan; `ITWIN_CLOSE_GRACE_S` cambia el margen.
+- API: `GET /api/v1/session`, `POST /api/v1/session/clients/{id}` y `.../{id}/close`.
+- Tests: 669 → 681.
+
 ## [0.17.0] - 2026-12-03
 
 ### Cambiado

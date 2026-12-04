@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEFAULT_STATIC_DIR = Path(__file__).resolve().parents[2] / "frontend" / "dist"
@@ -20,6 +21,9 @@ class Settings(BaseSettings):
     update_repo: str = "matm89/Industrial-Digital-Twin"
     update_check: bool = True  # la API consulta la última Release (solo lectura)
     auto_update: bool = True  # el ejecutable se actualiza al arrancar
+    # El ejecutable se cierra cuando se cierra la última pestaña del navegador (tras el margen).
+    exit_on_close: bool = True
+    close_grace_s: float = Field(default=10.0, gt=0)
 
 
 def get_settings() -> Settings:
