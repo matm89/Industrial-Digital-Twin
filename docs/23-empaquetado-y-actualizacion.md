@@ -23,6 +23,8 @@ Cada ejecutable lleva el backend, el frontend compilado y los adaptadores S7comm
    **sigue con la versión actual** y lo deja en el log. El relanzamiento se reintenta hasta 5 veces
    (el antivirus puede bloquear unos segundos el `.exe` recién descargado) y se comprueba que la
    versión nueva sigue viva a los 3 s; si no arranca, continúa la versión actual (0.17.1).
+   El proceso nuevo no hereda la ruta del frontend del anterior (su carpeta temporal `_MEIxxxx`
+   se borra al salir); solo hereda las variables `ITWIN_*` que haya definido el usuario (0.17.2).
 3. Arranca FastAPI en `127.0.0.1:8000`, sirve el frontend en `/` y abre el navegador.
 4. Los datos (planta, mapping, conexión PLC) se guardan fuera del ejecutable, para que sobrevivan a
    las actualizaciones: `%LOCALAPPDATA%\IndustrialTwin\data` en Windows y

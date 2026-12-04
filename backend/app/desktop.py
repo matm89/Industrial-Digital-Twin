@@ -43,14 +43,33 @@ def default_data_dir() -> Path:
     return base / "industrial-twin"
 
 
+# Variables que ha fijado este lanzador (no el usuario). No se heredan al relanzar: la ruta del
+# frontend apunta a la carpeta temporal de PyInstaller de este proceso, que se borra al salir.
+_launcher_vars: set[str] = set()
+
+
+def _set_default(name: str, value: str) -> None:
+    if name not in os.environ:
+        os.environ[name] = value
+        _launcher_vars.add(name)
+
+
 def configure_environment(no_update: bool) -> None:
     """Valores por defecto del ejecutable; las variables ``ITWIN_*`` ya definidas mandan."""
     if is_frozen():
         bundle = Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent))
-        os.environ.setdefault("ITWIN_STATIC_DIR", str(bundle / "frontend"))
-    os.environ.setdefault("ITWIN_DATA_DIR", str(default_data_dir()))
+        _set_default("ITWIN_STATIC_DIR", str(bundle / "frontend"))
+    _set_default("ITWIN_DATA_DIR", str(default_data_dir()))
     if no_update:
-        os.environ["ITWIN_AUTO_UPDATE"] = "false"
+        os.environ["ITWIN_AUTO_UPDATE"] = "false"  # --no-update se pasa también al relanzar
+
+
+def relaunch_environment() -> dict[str, str]:
+    """Entorno del proceso nuevo: el del usuario, sin los valores por defecto de este lanzador."""
+    env = {k: v for k, v in os.environ.items() if k not in _launcher_vars}
+    # PyInstaller (onefile): el proceso nuevo debe extraer su propio paquete, no heredar el actual.
+    env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+    return env
 
 
 def try_self_update() -> bool:
@@ -95,9 +114,7 @@ def relaunch(
     proceso nuevo muere al arrancar. Por eso se reintenta con espera creciente y se comprueba que
     el proceso nuevo sigue vivo pasados ``settle_s`` segundos.
     """
-    # PyInstaller (onefile): el proceso nuevo debe extraer su propio paquete, no heredar el actual.
-    env = {**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"}
-    kwargs: dict[str, Any] = {"env": env}
+    kwargs: dict[str, Any] = {"env": relaunch_environment()}
     if os.name == "nt":
         # consola propia: la del proceso actual se cierra al terminar este
         kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_CONSOLE", 0)

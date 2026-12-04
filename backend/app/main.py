@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -15,6 +16,8 @@ from app.presence import ClientPresence
 from app.sim.runner import SimulationRunner
 from app.store import MappingStore, PlantStore, PlcConfigStore, TemplateStore
 from app.update import UpdateChecker
+
+log = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -62,6 +65,8 @@ def create_app() -> FastAPI:
     if settings.static_dir is not None and (settings.static_dir / "index.html").is_file():
         # al final: las rutas de la API tienen prioridad sobre los ficheros estáticos
         app.mount("/", StaticFiles(directory=settings.static_dir, html=True), name="frontend")
+    elif settings.static_dir is not None:
+        log.warning("Frontend no encontrado en %s: solo se sirve la API", settings.static_dir)
     return app
 
 
