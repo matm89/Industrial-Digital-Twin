@@ -17,21 +17,16 @@ Solo interpreta texto: no hay red ni PLC. Los ficheros los elige el usuario, as�
 tamaños (descompresión del .xlsx, elementos de arrays y número de variables).
 """
 
-import csv
-import io
 import re
-import zipfile
 from dataclasses import dataclass, field
-from xml.etree import ElementTree
 
 from app.mapping.s7_symbols import S7Block, S7Symbol, S7SymbolTable, parse_address
+from app.tabular import TableFormatError, decode_text, text_rows, xlsx_sheets
 
 MAX_SYMBOLS = 20_000
-MAX_XLSX_MEMBER = 30 * 1024 * 1024  # bytes descomprimidos por parte del .xlsx
 
 
-class ImportFormatError(ValueError):
-    """El fichero no se puede interpretar (formato no reconocido o mal formado)."""
+ImportFormatError = TableFormatError  # nombre histórico de este módulo
 
 
 # =============================================================================== tabla de variables
@@ -116,69 +111,9 @@ def _rows_to_symbols(
 
 def _xlsx_rows(data: bytes, source: str) -> list[list[str]]:
     """Filas de la primera hoja con cabecera de tabla de variables («PLC Tags» si existe)."""
-    try:
-        zf = zipfile.ZipFile(io.BytesIO(data))
-    except zipfile.BadZipFile as exc:
-        raise ImportFormatError(f"{source}: no es un .xlsx válido") from exc
-
-    def read(name: str) -> bytes:
-        info = zf.getinfo(name)
-        if info.file_size > MAX_XLSX_MEMBER:
-            raise ImportFormatError(f"{source}: {name} es demasiado grande")
-        return zf.read(name)
-
-    ns = {
-        "m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
-        "r": "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
-        "p": "http://schemas.openxmlformats.org/package/2006/relationships",
-    }
-    names = set(zf.namelist())
-    shared: list[str] = []
-    if "xl/sharedStrings.xml" in names:
-        root = ElementTree.fromstring(read("xl/sharedStrings.xml"))
-        for si in root.findall("m:si", ns):
-            shared.append("".join(t.text or "" for t in si.iter(f"{{{ns['m']}}}t")))
-    try:
-        wb = ElementTree.fromstring(read("xl/workbook.xml"))
-        rels = ElementTree.fromstring(read("xl/_rels/workbook.xml.rels"))
-    except KeyError as exc:
-        raise ImportFormatError(f"{source}: no es un .xlsx válido") from exc
-    targets = {r.get("Id"): r.get("Target", "") for r in rels.findall("p:Relationship", ns)}
-    sheets: list[tuple[str, str]] = []
-    for sh in wb.iter(f"{{{ns['m']}}}sheet"):
-        target = targets.get(sh.get(f"{{{ns['r']}}}id"), "")
-        target = target.lstrip("/")
-        path = target if target.startswith("xl/") else f"xl/{target}"
-        sheets.append((sh.get("name", ""), path))
+    sheets = xlsx_sheets(data, source)
     sheets.sort(key=lambda s: s[0].strip().lower() not in ("plc tags", "variables plc"))
-
-    def col(ref: str) -> int:
-        n = 0
-        for ch in ref:
-            if not ch.isalpha():
-                break
-            n = n * 26 + ord(ch.upper()) - 64
-        return n - 1
-
-    for _, path in sheets:
-        if path not in names:
-            continue
-        root = ElementTree.fromstring(read(path))
-        rows: list[list[str]] = []
-        for r in root.iter(f"{{{ns['m']}}}row"):
-            values: dict[int, str] = {}
-            for i, c in enumerate(r.findall("m:c", ns)):
-                kind = c.get("t")
-                v = c.find("m:v", ns)
-                if kind == "s" and v is not None and v.text is not None:
-                    text = shared[int(v.text)] if int(v.text) < len(shared) else ""
-                elif kind == "inlineStr":
-                    text = "".join(t.text or "" for t in c.iter(f"{{{ns['m']}}}t"))
-                else:
-                    text = v.text or "" if v is not None else ""
-                values[col(c.get("r", "")) if c.get("r") else i] = text
-            if values:
-                rows.append([values.get(i, "") for i in range(max(values) + 1)])
+    for _, rows in sheets:
         if any(_header_index(row) for row in rows[:20]):
             return rows
     raise ImportFormatError(
@@ -186,13 +121,7 @@ def _xlsx_rows(data: bytes, source: str) -> list[list[str]]:
     )
 
 
-def _text_rows(text: str) -> list[list[str]]:
-    sample = "\n".join(text.splitlines()[:20])
-    try:
-        dialect: type[csv.Dialect] | csv.Dialect = csv.Sniffer().sniff(sample, delimiters=",;\t")
-    except csv.Error:
-        dialect = csv.excel_tab if "\t" in sample else csv.excel
-    return [row for row in csv.reader(io.StringIO(text), dialect)]
+_text_rows = text_rows
 
 
 # ================================================================================= fuente DB/UDT
@@ -571,16 +500,7 @@ class ImportFile:
     data: bytes
 
 
-def _decode(data: bytes) -> str:
-    for enc in ("utf-8-sig", "utf-16"):
-        try:
-            text = data.decode(enc)
-        except UnicodeDecodeError:
-            continue
-        if enc == "utf-16" and not data.startswith((b"\xff\xfe", b"\xfe\xff")):
-            continue
-        return text
-    return data.decode("cp1252", errors="replace")
+_decode = decode_text
 
 
 def import_files(files: list[ImportFile]) -> S7SymbolTable:

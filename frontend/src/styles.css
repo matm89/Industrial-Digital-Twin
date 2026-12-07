@@ -189,3 +189,15 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 table.kv { border-collapse: collapse; font-size: 11px; margin: 4px 0 6px; width: 100%; }
 table.kv th { text-align: left; font-weight: 600; color: var(--label); padding: 2px 8px 2px 0; white-space: nowrap; vertical-align: top; width: 1%; }
 table.kv td { padding: 2px 0; word-break: break-all; }
+
+/* importación de equipos (listado / P&ID) */
+.title-actions { display: inline-flex; align-items: center; gap: 4px; }
+.title-actions .btn { font-size: 11px; padding: 1px 8px; }
+.import-body { max-height: 70vh; }
+.import-src { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 8px 0; }
+.import-src .btn { margin-top: 4px; }
+.import-tools { display: flex; gap: 12px; margin: 6px 0; font-size: 11px; }
+.import-grid { max-height: 42vh; }
+.import-grid input:not([type]), .import-grid select { width: 100%; box-sizing: border-box; font-size: 11px; }
+.import-grid input.rule-code { width: 70px; }
+.chip-btn { border: 0; cursor: pointer; margin: 0 4px 2px 0; }

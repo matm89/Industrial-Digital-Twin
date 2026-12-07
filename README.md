@@ -231,7 +231,8 @@ Industrial-Digital-Twin/
 | 🔐 Seguridad       | OPC UA con certificados y suscripciones                       | 🔜 Planificado |
 | 🖥️ Frontend        | Sensores de operador/conexión y sensores sin equipo desde UI  | 🔜 Planificado |
 | 📡 Comunicación    | Telemetría por WebSocket (hoy sondeo cada 0,5 s)              | 🔜 Planificado |
-| 📐 Importador      | Importar P&ID (derivaciones en T)                             | 🔜 Planificado |
+| 📐 Importador      | Equipos desde listado/P&ID (xlsx, csv, DXF, texto) con reglas  | ✅ v0.22.0      |
+| 📐 Importador      | Conexiones del P&ID (líneas, derivaciones en T)                | 🔜 Planificado |
 | 📦 Empaquetado     | `.exe` / Linux con autoactualización                          | ✅ Hecho       |
 | 🔏 Empaquetado     | Firma de código del `.exe` (evita el aviso de SmartScreen)    | 🔜 Planificado |
 | 🧹 Calidad         | Corregir 3 avisos de `mypy` en tests; test automático de unidades del FE | 🔜 Planificado |

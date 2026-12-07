@@ -4,6 +4,24 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
+## [0.22.0] - 2026-12-07
+
+### Añadido
+- **Importar equipos desde un listado o un P&ID**: botón «Importar…» en la lista de equipos.
+  Lee listados de equipos y listas exportadas de herramientas P&ID (`.xlsx`/`.csv`; columna del
+  tag por su cabecera o, si no la hay, la que tenga más tags), planos DXF ASCII (textos y
+  atributos de bloque; letras y número en atributos distintos se unen) y texto pegado (p. ej.
+  copiado de un PDF). Vista previa con el tipo detectado, los que ya existen, repetidos y sin
+  regla; se puede cambiar nombre y tipo por fila. Crea todos o ninguno, sin tocar los existentes,
+  sin conectar. **Reglas tag → equipo** editables en la app (código exacto o «empieza por»,
+  plantilla o entrada analógica o «no importar», fluido/gas fijo), guardadas en
+  `import_rules.json`; de partida XV/SV/HV → válvula on/off, FCV/PCV/LCV/TCV/CV → proporcional,
+  HPS/HP → depósito de gas, TK → depósito de agua, M → motor, K → compresor. Ayuda en la pestaña
+  «Ayuda» del diálogo. API `/api/v1/plant/import/{rules,rules/reset,preview,apply}`. Doc 31.
+
+### Cambiado
+- La lectura de `.xlsx`/`.csv` pasa a `app/tabular.py`, compartida con el Explorador S7.
+
 ## [0.21.0] - 2026-12-07
 
 ### Añadido

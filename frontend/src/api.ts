@@ -25,6 +25,10 @@ import type {
   CertificateInfo,
   S7CheckReport,
   S7SymbolsView,
+  ImportRules,
+  ImportPreview,
+  ImportApplyItem,
+  ImportApplyResult,
 } from "./types";
 import { loadSchemas } from "./schema";
 
@@ -127,6 +131,13 @@ export const api = {
   s7Clear: (source?: string) =>
     request<S7SymbolsView>("DELETE", `/plc/s7/symbols${source ? `?${new URLSearchParams({ source })}` : ""}`),
   s7Check: () => request<S7CheckReport>("GET", "/plc/s7/check"),
+  importRules: () => request<ImportRules>("GET", "/plant/import/rules"),
+  saveImportRules: (rules: ImportRules) => request<ImportRules>("PUT", "/plant/import/rules", rules),
+  resetImportRules: () => request<ImportRules>("POST", "/plant/import/rules/reset"),
+  importPreview: (input: { file: { name: string; content_base64: string } } | { text: string }) =>
+    request<ImportPreview>("POST", "/plant/import/preview", input),
+  importApply: (items: ImportApplyItem[]) =>
+    request<ImportApplyResult>("POST", "/plant/import/apply", { items }),
   opcuaEndpoints: (url: string) =>
     request<OpcUaEndpoint[]>("GET", `/plc/opcua/endpoints?${new URLSearchParams({ url })}`),
   clientCertificate: () => request<CertificateInfo | null>("GET", "/plc/opcua/client-certificate"),

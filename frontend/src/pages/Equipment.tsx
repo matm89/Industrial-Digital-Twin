@@ -3,6 +3,7 @@ import { api, describeError } from "../api";
 import { AnalogInputDetail, type AnalogTab } from "../AnalogInputDetail";
 import { ParamsEditor } from "../ParamsEditor";
 import { SensorDialog } from "../SensorDialog";
+import { EquipmentImportDialog } from "./EquipmentImport";
 import { fieldsOf, loadSchemas, schemaByKind, type Schemas } from "../schema";
 import { UnitInput } from "../UnitInput";
 import { formatIn, preferredUnit, quantityOfKey, QUANTITIES } from "../units";
@@ -66,6 +67,7 @@ export function EquipmentPage() {
   const [fState, setFState] = useState("");
   const [applied, setApplied] = useState({ type: "", name: "", id: "", state: "" });
   const [adding, setAdding] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [tab, setTab] = useState<DetailTab>("signals");
   const [aiTab, setAiTab] = useState<AnalogTab>("params");
@@ -129,9 +131,14 @@ export function EquipmentPage() {
       <aside className="side">
         <div className="panel-title">
           Lista de equipos
-          <button className="icon-btn" title="Añadir equipo desde plantilla" onClick={() => setAdding(true)}>
-            +
-          </button>
+          <span className="title-actions">
+            <button className="btn" title="Importar equipos desde un listado de equipos o un P&ID" onClick={() => setImporting(true)}>
+              Importar…
+            </button>
+            <button className="icon-btn" title="Añadir equipo desde plantilla" onClick={() => setAdding(true)}>
+              +
+            </button>
+          </span>
         </div>
         <div className="filters">
           <Filter label="Tipo">
@@ -217,6 +224,7 @@ export function EquipmentPage() {
         )}
       </section>
 
+      {importing && <EquipmentImportDialog onClose={() => setImporting(false)} onDone={reload} />}
       {adding && (
         <AddDialog
           onClose={() => setAdding(false)}

@@ -8,7 +8,18 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app import __version__
-from app.api import catalog, forcings, health, mapping, plant, plc, session, simulation, version
+from app.api import (
+    catalog,
+    forcings,
+    health,
+    mapping,
+    plant,
+    plant_import,
+    plc,
+    session,
+    simulation,
+    version,
+)
 from app.config import LOOPBACK, effective_allowed_hosts, get_settings
 from app.errors import register_error_handlers
 from app.plc.credentials import make_store
@@ -16,7 +27,14 @@ from app.plc.manager import PlcManager
 from app.presence import ClientPresence
 from app.security import CSRF_HEADER, LocalApiGuard
 from app.sim.runner import SimulationRunner
-from app.store import MappingStore, PlantStore, PlcConfigStore, S7SymbolStore, TemplateStore
+from app.store import (
+    ImportRuleStore,
+    MappingStore,
+    PlantStore,
+    PlcConfigStore,
+    S7SymbolStore,
+    TemplateStore,
+)
 from app.update import UpdateChecker
 
 log = logging.getLogger(__name__)
@@ -36,6 +54,7 @@ def create_app() -> FastAPI:
     app.state.plant_store = PlantStore(settings.data_dir)
     app.state.template_store = TemplateStore(settings.data_dir)
     app.state.mapping_store = MappingStore(settings.data_dir)
+    app.state.import_rule_store = ImportRuleStore(settings.data_dir)
     app.state.plc_config_store = PlcConfigStore(settings.data_dir)
     app.state.plc = PlcManager(
         app.state.runner,
@@ -72,6 +91,7 @@ def create_app() -> FastAPI:
     app.include_router(health.router, prefix="/api/v1")
     app.include_router(version.router, prefix="/api/v1")
     app.include_router(plant.router, prefix="/api/v1")
+    app.include_router(plant_import.router, prefix="/api/v1")
     app.include_router(catalog.router, prefix="/api/v1")
     app.include_router(mapping.router, prefix="/api/v1")
     app.include_router(plc.router, prefix="/api/v1")

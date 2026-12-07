@@ -409,3 +409,63 @@ export interface OpcUaEndpoint {
   server_certificate: CertificateInfo | null;
   trusted: boolean;
 }
+
+// --- importación de equipos (listado de equipos / P&ID) ----------------------------------------
+export type ImportAction = "template" | "analog_input" | "ignore";
+
+export interface ImportRule {
+  code: string;
+  match: "exact" | "prefix";
+  action: ImportAction;
+  template_id: string | null;
+  analog_kind: string | null;
+  overrides: Record<string, Json>;
+  description: string;
+}
+
+export interface ImportRules {
+  schema_version: 1;
+  rules: ImportRule[];
+}
+
+export type ImportStatus = "new" | "exists" | "duplicate" | "unknown" | "ignored" | "invalid";
+
+export interface ImportPreviewItem {
+  tag: string;
+  id: string | null;
+  name: string;
+  row: number | null;
+  code: string | null;
+  rule_code: string | null;
+  action: ImportAction | null;
+  template_id: string | null;
+  analog_kind: string | null;
+  overrides: Record<string, Json>;
+  status: ImportStatus;
+  message: string;
+  selected: boolean;
+}
+
+export interface ImportPreview {
+  source: string;
+  detail: string;
+  items: ImportPreviewItem[];
+  counts: Record<ImportStatus, number>;
+  unknown_codes: Record<string, number>;
+  warnings: string[];
+}
+
+export interface ImportApplyItem {
+  id: string;
+  name: string;
+  action: "template" | "analog_input";
+  template_id?: string | null;
+  analog_kind?: string | null;
+  overrides?: Record<string, Json>;
+}
+
+export interface ImportApplyResult {
+  created: string[];
+  components: number;
+  analog_inputs: number;
+}

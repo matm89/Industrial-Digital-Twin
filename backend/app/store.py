@@ -18,6 +18,7 @@ from app.domain.templates import BUILTIN_TEMPLATES, ComponentTemplate
 from app.mapping.models import MappingSet
 from app.mapping.s7_symbols import S7SymbolTable
 from app.persistence import (
+    IMPORT_RULES_FILE,
     MAPPING_FILE,
     PLANT_FILE,
     PLC_FILE,
@@ -27,6 +28,7 @@ from app.persistence import (
     read_json,
     write_json_atomic,
 )
+from app.plant_import.rules import DEFAULT_RULES, ImportRules
 from app.plc.config import PlcConfig
 
 
@@ -225,4 +227,27 @@ class S7SymbolStore:
         self._table = table.model_copy(deep=True)
         if self._path is not None:
             write_json_atomic(self._path, self._table.model_dump(mode="json"))
+        return self.get()
+
+
+class ImportRuleStore:
+    """Reglas tag→tipo de equipo del importador (``import_rules.json``); sin fichero, las de
+    partida (``DEFAULT_RULES``)."""
+
+    def __init__(self, data_dir: Path | None = None) -> None:
+        self._path = None if data_dir is None else data_dir / IMPORT_RULES_FILE
+        self._rules = DEFAULT_RULES.model_copy(deep=True)
+        if self._path is not None and (raw := read_json(self._path)) is not None:
+            try:
+                self._rules = ImportRules.model_validate(raw)
+            except ValidationError as exc:
+                raise PersistenceError(f"{self._path} no es válido: {exc}") from exc
+
+    def get(self) -> ImportRules:
+        return self._rules.model_copy(deep=True)
+
+    def replace(self, rules: ImportRules) -> ImportRules:
+        self._rules = rules.model_copy(deep=True)
+        if self._path is not None:
+            write_json_atomic(self._path, self._rules.model_dump(mode="json"))
         return self.get()
