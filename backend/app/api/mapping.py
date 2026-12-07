@@ -39,12 +39,29 @@ def _view(store: MappingStore) -> MappingView:
     return MappingView(revision=store.revision, digest=store.digest, mapping=store.get())
 
 
+def _key(issue: Issue) -> tuple[str, str, str]:
+    return issue.code, issue.message, issue.path
+
+
 def _errors(report: ValidationReport) -> list[Issue]:
     return [i for i in report.issues if i.severity == "error"]
 
 
-def _check(candidate: MappingSet, plants: PlantStore) -> None:
-    errors = _errors(validate_mapping(candidate, plant_signals(plants.get())))
+def _check(
+    candidate: MappingSet,
+    plants: PlantStore,
+    baseline: MappingSet | None = None,
+    signal_id: str | None = None,
+) -> None:
+    """Rechaza el mapping si tiene errores. Con ``baseline`` (el mapping guardado), solo cuentan
+    los errores nuevos y los de la señal que se cambia (``signal_id``): así se pueden corregir las
+    señales de una en una aunque otras sigan mal. Conectar exige el mapping entero sin errores."""
+    signals = plant_signals(plants.get())
+    errors = _errors(validate_mapping(candidate, signals))
+    if baseline is not None:
+        known = {_key(i) for i in _errors(validate_mapping(baseline, signals))}
+        own = f"mappings.{signal_id}"
+        errors = [i for i in errors if _key(i) not in known or i.path == own]
     if errors:
         raise ApiError(
             422, "mapping_invalid", "El mapping tiene errores", [i.model_dump() for i in errors]
@@ -86,12 +103,13 @@ def plc_types() -> dict[str, dict[str, float]]:
 def upsert(signal_id: str, item: SignalMapping, store: Mappings, plants: Plants) -> MappingView:
     if item.signal_id != signal_id:
         raise ApiError(422, "id_mismatch", "El signal_id del cuerpo no coincide con el de la ruta")
-    data = store.get().model_dump()
+    current = store.get()
+    data = current.model_dump()
     data["mappings"] = [m for m in data["mappings"] if m["signal_id"] != signal_id] + [
         item.model_dump()
     ]
     candidate = _parse(data)
-    _check(candidate, plants)
+    _check(candidate, plants, baseline=current, signal_id=signal_id)
     store.replace(candidate)
     return _view(store)
 

@@ -234,3 +234,50 @@ def test_api_unreachable_server() -> None:
         assert client.put("/api/v1/plc/config", json=cfg).status_code == 200
         r = client.get("/api/v1/plc/opcua/browse")
         assert r.status_code == 502 and r.json()["error"]["code"] == "opcua_unreachable"
+
+
+def test_link_one_signal_while_others_still_invalid() -> None:
+    """Enlazar corrige una señal aunque otra siga con NodeId inválido (guardado en <=0.18)."""
+    from app.main import create_app
+    from tests.test_bridge_transports import command, node
+    from tests.test_engine_machines import motor_plant
+
+    with local_client(create_app()) as client:
+        plant = motor_plant(accel_time_s=1.0)
+        assert (
+            client.put("/api/v1/plant", json={"components": plant["components"]}).status_code == 200
+        )
+        store = client.app.state.mapping_store  # type: ignore[attr-defined]
+        store.replace(
+            MappingSet.model_validate(
+                {
+                    "mappings": [
+                        command("m1.run_cmd", "BOOL", "03_XV_101_open"),
+                        node("m1.run_fb", "BOOL", "03_XV_101_ZSC"),
+                    ]
+                }
+            )
+        )
+        fixed = node("m1.run_fb", "BOOL", "ns=2;s=03_XV_101_ZSC", plc_tag="ZSC")
+        r = client.put("/api/v1/mapping/signals/m1.run_fb", json=fixed)
+        assert r.status_code == 200, r.json()
+        saved = {m["signal_id"]: m for m in r.json()["mapping"]["mappings"]}
+        assert saved["m1.run_fb"]["node_id"] == "ns=2;s=03_XV_101_ZSC"
+        assert saved["m1.run_cmd"]["node_id"] == "03_XV_101_open"  # el resto se conserva
+        report = client.get("/api/v1/mapping/validate").json()
+        codes = [(i["code"], i["path"]) for i in report["issues"] if i["severity"] == "error"]
+        assert codes == [("invalid_node_id", "mappings.m1.run_cmd")]  # sigue marcada
+
+        # la señal que se cambia sí se valida, aunque su error ya existiera
+        r = client.put(
+            "/api/v1/mapping/signals/m1.run_cmd",
+            json=command("m1.run_cmd", "BOOL", "03_XV_101_open"),
+        )
+        assert r.status_code == 422
+        # y un error nuevo en otra parte también se rechaza
+        r = client.put(
+            "/api/v1/mapping/signals/m1.run_cmd",
+            json=command("m1.run_cmd", "BOOL", "ns=2;s=03_XV_101_ZSC"),
+        )
+        assert r.status_code == 422
+        assert any(d["code"] == "duplicate_node_id" for d in r.json()["error"]["details"])

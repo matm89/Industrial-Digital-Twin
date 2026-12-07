@@ -4,6 +4,15 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
+## [0.20.1] - 2026-12-07
+
+### Corregido
+- **Enlazar en el Explorador OPC UA** (y guardar una señal en «Mapping PLC») fallaba con «El
+  mapping tiene errores» si **otra** señal seguía con un NodeId inválido, así que no se podían
+  corregir de una en una. Ahora, al guardar una señal, solo bloquean sus propios errores y los
+  errores nuevos; los que ya tenían otras señales se conservan y siguen marcados. Conectar sigue
+  exigiendo el mapping entero sin errores.
+
 ## [0.20.0] - 2026-12-07
 
 ### Añadido
