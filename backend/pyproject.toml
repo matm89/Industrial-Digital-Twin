@@ -2,7 +2,7 @@
 name = "industrial-twin-backend"
 dynamic = ["version"]
 requires-python = ">=3.10"
-dependencies = ["fastapi>=0.110", "pydantic>=2.6", "pydantic-settings>=2.2", "uvicorn[standard]>=0.29"]
+dependencies = ["fastapi>=0.110", "pydantic>=2.6", "pydantic-settings>=2.2", "uvicorn[standard]>=0.29", "keyring>=25"]
 
 [project.optional-dependencies]
 s7 = ["python-snap7>=3.7"]

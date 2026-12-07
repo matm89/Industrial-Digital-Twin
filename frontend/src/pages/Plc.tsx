@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, describeError } from "../api";
 import { Filter, HeadField, Message, Modal } from "../components";
+import { PlcHelp } from "./PlcHelp";
 import type { PlcSettings, PlcStatus } from "../types";
 
 interface Form {
@@ -12,7 +13,7 @@ interface Form {
   useOpc: boolean;
   url: string;
   username: string;
-  passwordEnv: string;
+  passwordEnv: string; // compatibilidad: ya no se edita en pantalla, se conserva si existía
   useSim: boolean;
   instance: string;
   apiDll: string;
@@ -54,7 +55,8 @@ function toSettings(f: Form): PlcSettings {
       ? {
           url: f.url.trim(),
           username: f.username.trim() || null,
-          password_env: f.passwordEnv.trim() || null,
+          // solo se conserva una variable ITWIN_OPCUA_* (la contraseña va al almacén del sistema)
+          password_env: /^ITWIN_OPCUA_[A-Z0-9_]+$/.test(f.passwordEnv.trim()) ? f.passwordEnv.trim() : null,
         }
       : null,
     plcsim: f.useSim ? { instance: f.instance.trim(), api_dll: f.apiDll.trim() || null } : null,
@@ -77,6 +79,9 @@ export function PlcPage() {
   const [confirmWrite, setConfirmWrite] = useState(false);
   const [writable, setWritable] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const [password, setPassword] = useState("");
+  const [pwStored, setPwStored] = useState<boolean | null>(null);
+  const [help, setHelp] = useState(false);
   const alive = useRef(true);
 
   const poll = useCallback(async () => {
@@ -109,6 +114,25 @@ export function PlcPage() {
   }, [poll, loadForm]);
 
   const connected = status?.connected ?? false;
+  const credUrl = form?.useOpc ? form.url.trim() : "";
+  const credUser = form?.useOpc ? form.username.trim() : "";
+
+  // ¿Hay contraseña guardada para este servidor y usuario? (la API nunca la devuelve)
+  useEffect(() => {
+    setPwStored(null);
+    if (!credUrl.startsWith("opc.tcp://") || !credUser) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      api
+        .opcuaCredential(credUrl, credUser)
+        .then((c) => !cancelled && setPwStored(c.stored))
+        .catch(() => !cancelled && setPwStored(null));
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [credUrl, credUser]);
   const set = <K extends keyof Form>(key: K, value: Form[K]) =>
     setForm((f) => (f ? { ...f, [key]: value } : f));
 
@@ -147,6 +171,21 @@ export function PlcPage() {
       await api.plcDisconnect();
       setFirstErrors({});
       await loadForm();
+    });
+
+  const savePassword = () =>
+    run(async () => {
+      const c = await api.saveOpcuaCredential(credUrl, credUser, password);
+      setPassword("");
+      setPwStored(c.stored);
+      setInfo(`Contraseña guardada para ${credUser} en ${credUrl}.`);
+    });
+
+  const deletePassword = () =>
+    run(async () => {
+      const c = await api.deleteOpcuaCredential(credUrl, credUser);
+      setPwStored(c.stored);
+      setInfo(`Contraseña borrada para ${credUser} en ${credUrl}.`);
     });
 
   async function askWrite() {
@@ -216,7 +255,13 @@ export function PlcPage() {
           </button>
         )}
         <span className="info">La escritura se veta sola al desconectar y nunca se guarda.</span>
+        <span className="sep" />
+        <button className="btn" title="Cómo configurar cada conexión" onClick={() => setHelp(true)}>
+          ⓘ Cómo configurar
+        </button>
       </div>
+
+      {help && <PlcHelp onClose={() => setHelp(false)} />}
 
       {error && <Message kind="err">{error}</Message>}
       {info && <Message kind="okmsg">{info}</Message>}
@@ -257,7 +302,43 @@ export function PlcPage() {
                 <>
                   {num("url", "URL", "opc.tcp://host:puerto")}
                   {num("username", "Usuario", "opcional")}
-                  {num("passwordEnv", "Variable contraseña", "Nombre de la variable de entorno; nunca la contraseña")}
+                  {credUser && (
+                    <>
+                      <Filter label="Contraseña">
+                        <input
+                          type="password"
+                          autoComplete="new-password"
+                          value={password}
+                          placeholder={pwStored ? "•••••• guardada (escribe para cambiarla)" : "sin guardar"}
+                          onChange={(e) => setPassword(e.target.value)}
+                        />
+                      </Filter>
+                      <div className="tab-actions">
+                        <span className="hint">
+                          {pwStored === null
+                            ? "Indica una URL opc.tcp:// válida"
+                            : pwStored
+                              ? "Guardada para este servidor y usuario"
+                              : "No hay contraseña guardada para este servidor y usuario"}
+                        </span>
+                        <button className="btn" disabled={busy || !pwStored} onClick={() => void deletePassword()}>
+                          Borrar
+                        </button>
+                        <button
+                          className="btn"
+                          disabled={busy || !password || !credUrl.startsWith("opc.tcp://")}
+                          onClick={() => void savePassword()}
+                        >
+                          Guardar contraseña
+                        </button>
+                      </div>
+                      <p className="hint">
+                        Se guarda cifrada en el almacén de credenciales del sistema (en Windows, el
+                        Administrador de credenciales), una por servidor y usuario. Nunca se escribe
+                        en los ficheros del proyecto ni se puede leer desde la app.
+                      </p>
+                    </>
+                  )}
                 </>
               )}
               <label className="hint check">

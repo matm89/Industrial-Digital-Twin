@@ -25,7 +25,8 @@
 - Un compresor de **aire** puede tener la aspiración **sin conectar**: aspira de la atmósfera
   (`EngineConfig.ambient_pressure_pa`, fuente ilimitada) y el motor registra el caudal en la
   conexión de descarga. El de **H2** sigue exigiendo aspiración (`compressor_without_suction`).
-- La descarga es siempre obligatoria (`compressor_without_discharge`).
+- La descarga es obligatoria (`compressor_without_discharge`), salvo en un compresor sin
+  ninguna conexión, que se simula aislado (`27-equipos-sueltos.md`).
 - `ValveLink.upstream` pasa a `str | None` (None = atmósfera, solo compresores de aire).
 
 ## Modo de parada (`stop_mode`)

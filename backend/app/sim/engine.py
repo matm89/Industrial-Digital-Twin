@@ -426,6 +426,10 @@ class SimulationEngine:
         assert isinstance(suction, GasTank)
         return suction.id, link.downstream, min(moles, self._state.gas_mol[suction.id])
 
+    def _compressor_discharge_pa(self, link: ValveLink) -> float | None:
+        """Presión de descarga; None si el compresor está suelto (sin conexiones)."""
+        return None if link.downstream is None else self._tank_pressure(link.downstream)
+
     def _compressor_suction_pa(self, link: ValveLink) -> float:
         if link.upstream is None:
             return self.config.ambient_pressure_pa
@@ -455,6 +459,8 @@ class SimulationEngine:
             return None
         if cfg.watch in self._topology.compressors:
             link = self._topology.compressors[cfg.watch]
+            if link.isolated:
+                return None  # compresor suelto: no hay presión que vigilar
             if cfg.port == "suction":
                 return self._compressor_suction_pa(link)
             assert link.downstream is not None
@@ -489,7 +495,6 @@ class SimulationEngine:
             ).speed
         for comp in self._compressors:
             link = self._topology.compressors[comp.id]
-            assert link.downstream is not None
             safety, new_state = step_compressor_safety(
                 comp,
                 st.safety[comp.id],
@@ -497,8 +502,8 @@ class SimulationEngine:
                 rearm_cmd=bool(st.commands.get(f"{comp.id}.rearm_cmd", False)),
                 reset_cmd=bool(st.commands[f"{comp.id}.reset_cmd"]),
                 speed=st.speed[comp.id],
-                suction_pa=self._compressor_suction_pa(link),
-                discharge_pa=self._tank_pressure(link.downstream),
+                suction_pa=None if link.isolated else self._compressor_suction_pa(link),
+                discharge_pa=self._compressor_discharge_pa(link),
             )
             before = st.safety[comp.id]
             if before.tripped is None and new_state.tripped is not None:
@@ -573,6 +578,8 @@ class SimulationEngine:
         transfers: list[tuple[ValveLink, str | None, str | None, float]] = []
         for valve in self._valves:
             link = self._topology.links[valve.id]
+            if link.isolated:  # válvula suelta: se mueve, pero no hay fluido que pasar
+                continue
             assert link.upstream is not None
             if isinstance(self._components[link.upstream], WaterTank):
                 src, dst, amount = self._water_transfer(link, valve, dt)
@@ -581,6 +588,8 @@ class SimulationEngine:
             transfers.append((link, src, dst, amount))
         for comp in self._compressors:
             link = self._topology.compressors[comp.id]
+            if link.isolated:  # compresor suelto: gira, pero no bombea a ningún depósito
+                continue
             src, dst, amount = self._compressor_transfer(link, comp, dt)
             transfers.append((link, src, dst, amount))
         transfers = self._limit_by_availability(transfers)
@@ -656,28 +665,32 @@ class SimulationEngine:
             process[g.id] = {"pressure": self._gas_pressure(g), "temperature": g.temperature_k}
         for valve in self._valves:
             link = self._topology.links[valve.id]
-            assert link.upstream is not None
             p_dn = (
                 self.config.ambient_pressure_pa
                 if link.downstream is None
                 else self._tank_pressure(link.downstream)
             )
+            # suelta: atmósfera a ambos lados
+            p_up = p_dn if link.upstream is None else self._tank_pressure(link.upstream)
             flow_key = "flow" if link.fluid is Fluid.WATER else "mass_flow"
             flow = self._last_flow[valve.id]
             process[valve.id] = {
                 "position": self._state.position[valve.id],
-                "differential_pressure": self._tank_pressure(link.upstream) - p_dn,
+                "differential_pressure": p_up - p_dn,
                 flow_key: flow,
             }
         for machine in self._motors:
             process[machine.id] = {"speed_fraction": self._state.speed[machine.id]}
         for comp in self._compressors:
             clink = self._topology.compressors[comp.id]
-            assert clink.downstream is not None
+            discharge = self._compressor_discharge_pa(clink)
             process[comp.id] = {
                 "speed_fraction": self._state.speed[comp.id],
                 "suction_pressure": self._compressor_suction_pa(clink),
-                "discharge_pressure": self._tank_pressure(clink.downstream),
+                # suelto: descarga libre a la atmósfera
+                "discharge_pressure": self.config.ambient_pressure_pa
+                if discharge is None
+                else discharge,
             }
         for conn_id, element_id in self._topology.connection_element.items():
             link = self._topology.links.get(element_id) or self._topology.compressors[element_id]

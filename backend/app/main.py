@@ -9,10 +9,12 @@ from fastapi.staticfiles import StaticFiles
 
 from app import __version__
 from app.api import catalog, forcings, health, mapping, plant, plc, session, simulation, version
-from app.config import get_settings
+from app.config import LOOPBACK, effective_allowed_hosts, get_settings
 from app.errors import register_error_handlers
+from app.plc.credentials import make_store
 from app.plc.manager import PlcManager
 from app.presence import ClientPresence
+from app.security import CSRF_HEADER, LocalApiGuard
 from app.sim.runner import SimulationRunner
 from app.store import MappingStore, PlantStore, PlcConfigStore, TemplateStore
 from app.update import UpdateChecker
@@ -40,6 +42,7 @@ def create_app() -> FastAPI:
         app.state.mapping_store,
         app.state.plant_store,
         app.state.plc_config_store,
+        credentials=make_store(settings.credential_store),
     )
     # el lanzador del ejecutable fija on_idle para cerrarse al cerrar la última pestaña
     app.state.presence = ClientPresence(settings.close_grace_s)
@@ -50,7 +53,18 @@ def create_app() -> FastAPI:
         CORSMiddleware,
         allow_origins=settings.cors_origins,
         allow_methods=["GET", "POST", "PUT", "DELETE"],
-        allow_headers=["*"],
+        allow_headers=["Content-Type", CSRF_HEADER],
+    )
+    allowed_hosts = effective_allowed_hosts(settings)
+    if settings.host not in LOOPBACK:
+        log.warning(
+            "API escuchando en %s SIN autenticación: cualquiera en la red puede manejar el "
+            "gemelo y su conexión con el PLC. Úsalo solo en una red de laboratorio aislada.",
+            settings.host,
+        )
+    # el último añadido es el más externo: el guardián actúa antes que CORS y que la API
+    app.add_middleware(
+        LocalApiGuard, allowed_hosts=allowed_hosts, cors_origins=settings.cors_origins
     )
     register_error_handlers(app)
     app.include_router(health.router, prefix="/api/v1")

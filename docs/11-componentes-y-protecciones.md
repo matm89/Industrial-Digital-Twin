@@ -23,7 +23,8 @@ Funciones puras: `evaluate_water_tank`, `evaluate_gas_tank`, `valve_feedback` (Z
 ## Validación de planta
 Códigos: `duplicate_component_id`, `duplicate_connection_id`, `unknown_component`,
 `wrong_direction`, `self_connection`, `fluid_mismatch`, `port_already_connected`,
-`orphan_component`. Solo `orphan_component` permite guardar un borrador; todos bloquean ejecutar.
+`orphan_component`. Todos bloquean guardar y ejecutar salvo `orphan_component`, que es un
+**aviso**: el componente sin conexiones se simula aislado (ver `27-equipos-sueltos.md`).
 
 ## Instrumentos de campo (`app/domain/sensors.py`)
 Entidad propia de la planta (`sensors`), vinculada a un componente o conexión por `target`.

@@ -1,6 +1,7 @@
 import type {
   ComponentType,
   Connection,
+  CredentialStatus,
   MappingView,
   SignalMapping,
   Plant,
@@ -35,7 +36,11 @@ export class ApiError extends Error {
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const response = await fetch(`/api/v1${path}`, {
     method,
-    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    // X-Industrial-Twin: el backend rechaza cambios sin ella (una web ajena no puede añadirla)
+    headers: {
+      "X-Industrial-Twin": "1",
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+    },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (response.status === 204) return undefined as T;
@@ -96,6 +101,12 @@ export const api = {
   savePlcConfig: (c: PlcSettings) => request<PlcSettings>("PUT", "/plc/config", c),
   plcConnect: () => request<PlcConnectResult>("POST", "/plc/connect"),
   plcDisconnect: () => request<PlcStatus>("POST", "/plc/disconnect"),
+  opcuaCredential: (url: string, username: string) =>
+    request<CredentialStatus>("GET", `/plc/credentials/opcua?${new URLSearchParams({ url, username })}`),
+  saveOpcuaCredential: (url: string, username: string, password: string) =>
+    request<CredentialStatus>("PUT", "/plc/credentials/opcua", { url, username, password }),
+  deleteOpcuaCredential: (url: string, username: string) =>
+    request<CredentialStatus>("DELETE", `/plc/credentials/opcua?${new URLSearchParams({ url, username })}`),
   plcWriteEnabled: (enabled: boolean) =>
     request<PlcStatus>("PUT", "/plc/write-enabled", { enabled }),
   sim: () => request<SimState>("GET", "/simulation"),

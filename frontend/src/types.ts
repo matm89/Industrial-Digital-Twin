@@ -272,3 +272,10 @@ export interface VersionInfo {
     message: string | null;
   };
 }
+
+/** Contraseña OPC UA de un servidor y usuario: la API solo dice si está guardada. */
+export interface CredentialStatus {
+  url: string;
+  username: string;
+  stored: boolean;
+}

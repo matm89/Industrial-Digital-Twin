@@ -7,6 +7,7 @@ conexión (``set_write_enabled`` es una decisión explícita).
 
 import importlib.util
 import os
+import re
 import sys
 from collections.abc import Callable, Mapping
 from dataclasses import asdict
@@ -17,6 +18,7 @@ from app.mapping.validate import validate_mapping
 from app.plc.adapter_base import AdapterUnavailable, ReconnectingAdapter
 from app.plc.bridge import MappingBridge
 from app.plc.config import OpcUaSettings, PlcConfig, PlcSimSettings, S7Settings
+from app.plc.credentials import CredentialStore, CredentialStoreUnavailable, MemoryCredentialStore
 from app.plc.link import PlcLink
 from app.plc.memory import PlcCommError
 from app.plc.opcua_adapter import OpcUaNodes
@@ -49,11 +51,37 @@ def _default_s7(cfg: S7Settings, plc: PlcConfig) -> ReconnectingAdapter:
     )  # fmt: skip
 
 
-def _default_opcua(
-    cfg: OpcUaSettings, plc: PlcConfig, env: Mapping[str, str]
-) -> ReconnectingAdapter:
-    password = None
+# Solo variables propias: el nombre lo elige quien configura la conexión y la contraseña se envía
+# al servidor indicado, así que no se puede dejar leer cualquier variable del entorno.
+PASSWORD_ENV_RE = re.compile(r"^ITWIN_OPCUA_[A-Z0-9_]+$")
+
+
+def check_password_env(name: str | None) -> None:
+    if name is not None and not PASSWORD_ENV_RE.fullmatch(name):
+        raise PlcManagerError(
+            422,
+            "password_env_not_allowed",
+            f"La variable {name} no está permitida: usa un nombre que empiece por ITWIN_OPCUA_ "
+            "o, mejor, guarda la contraseña desde la pantalla Conexión PLC",
+        )
+
+
+def opcua_password(
+    cfg: OpcUaSettings, env: Mapping[str, str], credentials: CredentialStore
+) -> str | None:
+    """Contraseña para ``cfg``: la guardada para (url, usuario) o, si no hay, la variable."""
+    if cfg.username is None:
+        return None
+    try:
+        stored = credentials.get(cfg.url, cfg.username)
+    except CredentialStoreUnavailable as exc:
+        if cfg.password_env is None:
+            raise PlcManagerError(503, "credential_store_unavailable", str(exc)) from exc
+        stored = None
+    if stored is not None:
+        return stored
     if cfg.password_env is not None:
+        check_password_env(cfg.password_env)
         password = env.get(cfg.password_env)
         if password is None:
             raise PlcManagerError(
@@ -61,8 +89,20 @@ def _default_opcua(
                 "missing_credentials",
                 f"La variable de entorno {cfg.password_env} no está definida",
             )
+        return password
+    raise PlcManagerError(
+        422,
+        "missing_credentials",
+        f"No hay contraseña guardada para {cfg.username} en {cfg.url}: escríbela en "
+        "Conexión PLC y pulsa «Guardar contraseña»",
+    )
+
+
+def _default_opcua(
+    cfg: OpcUaSettings, plc: PlcConfig, env: Mapping[str, str], credentials: CredentialStore
+) -> ReconnectingAdapter:
     return OpcUaNodes(
-        cfg.url, username=cfg.username, password=password,
+        cfg.url, username=cfg.username, password=opcua_password(cfg, env, credentials),
         timeout_s=plc.timeout_s, reconnect_s=plc.reconnect_s,
     )  # fmt: skip
 
@@ -85,13 +125,17 @@ class PlcManager:
             [PlcSimSettings, PlcConfig], ReconnectingAdapter
         ] = _default_plcsim,
         env: Mapping[str, str] | None = None,
+        credentials: CredentialStore | None = None,
         check_libraries: bool = True,
     ) -> None:
         self._runner, self._mappings = runner, mappings
         self._plants, self._configs = plants, configs
         self._env = os.environ if env is None else env
+        self.credentials: CredentialStore = credentials or MemoryCredentialStore()
         self._s7_factory = s7_factory
-        self._opcua_factory = opcua_factory or (lambda c, p: _default_opcua(c, p, self._env))
+        self._opcua_factory = opcua_factory or (
+            lambda c, p: _default_opcua(c, p, self._env, self.credentials)
+        )
         self._plcsim_factory = plcsim_factory
         self._check_libraries = check_libraries
         self.link: PlcLink | None = None

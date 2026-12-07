@@ -159,8 +159,8 @@ def step_compressor_safety(
     rearm_cmd: bool,
     reset_cmd: bool,
     speed: float,
-    suction_pa: float,
-    discharge_pa: float,
+    suction_pa: float | None,
+    discharge_pa: float | None,
 ) -> tuple[CompressorSafety, CompressorSafetyState]:
     """Un paso de la seguridad del compresor. Función pura: el estado entra y sale explícito.
 
@@ -169,12 +169,19 @@ def step_compressor_safety(
     informando al PLC). Un disparo se rearma solo con flanco de ``rearm_cmd`` y la condición
     despejada. Las alarmas menores se anotan siempre y se borran con flanco de ``reset_cmd``
     cuando su condición ya no se cumple.
+
+    Con ``suction_pa`` y ``discharge_pa`` a ``None`` (compresor suelto, sin conexiones) no hay
+    presiones que vigilar: no hay disparos ni alarmas de presión nuevos.
     """
-    _finite(speed=speed, suction_pa=suction_pa, discharge_pa=discharge_pa)
+    _finite(speed=speed)
     reset_edge = reset_cmd and not state.reset_prev
     # sin rearme propio, el reset hace de rearme (y rearm_cmd se ignora)
     rearm_edge = (rearm_cmd and not state.rearm_prev) if comp.has_rearm else reset_edge
-    condition = compressor_trip(comp, suction_pa, discharge_pa)
+    condition = (
+        compressor_trip(comp, suction_pa, discharge_pa)
+        if suction_pa is not None and discharge_pa is not None
+        else None
+    )
 
     tripped, lockout = state.tripped, state.lockout
     if tripped is None and condition is not None and (run_cmd or speed > 0.0):
@@ -186,8 +193,8 @@ def step_compressor_safety(
 
     high = comp.max_discharge_alarm_pa
     low = comp.min_suction_alarm_pa
-    discharge_now = high is not None and discharge_pa >= high
-    suction_now = low is not None and suction_pa <= low
+    discharge_now = high is not None and discharge_pa is not None and discharge_pa >= high
+    suction_now = low is not None and suction_pa is not None and suction_pa <= low
     alarm_discharge = state.alarm_discharge or discharge_now
     alarm_suction = state.alarm_suction or suction_now
     if reset_edge:

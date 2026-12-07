@@ -16,8 +16,9 @@ from app.domain.signals import Signal
 PORT_REF_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}\.(inlet|outlet)$"
 
 
-# Errores que no impiden guardar un borrador; solo bloquean la ejecución.
-DRAFT_ALLOWED_CODES = frozenset({"orphan_component"})
+# Errores que no impiden guardar un borrador; solo bloquean la ejecución. (Un componente sin
+# conexiones ya no es un error: es un aviso y el motor lo simula aislado.)
+DRAFT_ALLOWED_CODES: frozenset[str] = frozenset()
 
 
 class Connection(BaseModel):
@@ -316,7 +317,11 @@ def validate_plant(plant: Plant) -> ValidationReport:
 
     for cid, component in by_id.items():
         if component.ports and cid not in connected:
-            err("orphan_component", f"Componente sin conexiones: {cid}", f"components.{cid}")
+            warn(
+                "orphan_component",
+                f"Componente sin conexiones: {cid}. Se simula aislado (sin intercambio de fluido)",
+                f"components.{cid}",
+            )
 
     _validate_sensors(plant, by_id, err, warn)
     _validate_digital(plant, by_id, err, warn)

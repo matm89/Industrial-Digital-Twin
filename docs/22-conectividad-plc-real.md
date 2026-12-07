@@ -32,8 +32,23 @@ La escritura al PLC pasa por **cuatro** barreras, todas necesarias:
    adaptador sin permiso lo rechaza).
 
 Además: una medida mala nunca reutiliza el valor anterior (escribe `bad_raw` o no escribe), y la
-contraseña de OPC UA no está en ningún fichero: `password_env` es el *nombre* de una variable de
-entorno.
+contraseña de OPC UA no está en ningún fichero del proyecto (ver «Contraseñas OPC UA»).
+
+## Contraseñas OPC UA
+
+- Se escriben en la pantalla «Conexión PLC» y se guardan en el almacén de credenciales del sistema
+  (`keyring`: Administrador de credenciales de Windows; Secret Service/KWallet en Linux), con el
+  servicio `IndustrialTwin OPC UA` y la clave `usuario@url`. Cada servidor y usuario tiene la suya.
+- API: `GET /plc/credentials/opcua?url=…&username=…` → `{"stored": bool}`; `PUT` con
+  `{url, username, password}` la guarda o cambia; `DELETE` con la misma consulta la borra. La
+  contraseña nunca sale por la API ni aparece en `plc.json` ni en el estado.
+- Al conectar: primero la guardada para (url, usuario); si no hay, `password_env`, que solo admite
+  nombres `ITWIN_OPCUA_*` (antes cualquier variable: permitía enviar secretos del entorno a un
+  servidor arbitrario). Sin ninguna de las dos → `missing_credentials`.
+- Sin almacén del sistema (p. ej. Linux sin Secret Service) → `credential_store_unavailable` (503);
+  `ITWIN_CREDENTIAL_STORE=memory` la guarda solo mientras la app está abierta.
+- La contraseña sigue viajando sin cifrar mientras no haya política de seguridad OPC UA
+  (pendiente: certificados).
 
 ## Enlace en hilo y pérdida de comunicación
 
@@ -66,7 +81,7 @@ entorno.
 
 Códigos de error de conexión: `plc_already_connected` (409), `plc_not_connected` (409),
 `mapping_invalid`, `no_mapping`, `transport_not_configured`, `adapter_unavailable`,
-`missing_credentials` (422).
+`missing_credentials`, `password_env_not_allowed` (422), `credential_store_unavailable` (503).
 
 Un fallo en la **primera** conexión (host caído) no aborta: el enlace queda acoplado y reintenta; el
 estado muestra `last_error` y `comm_lost`. Los errores de configuración sí abortan. Si cambias el

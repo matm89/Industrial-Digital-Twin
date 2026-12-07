@@ -241,5 +241,6 @@ Industrial-Digital-Twin/
 ## 🔒 Seguridad
 
 - Escritura al PLC **vetada por defecto**; lista de señales escribibles explícita en el mapping.
-- Servicios solo en localhost; sin credenciales en el repositorio.
+- Servicios solo en localhost; la API rechaza hosts ajenos (DNS rebinding) y cambios sin la cabecera `X-Industrial-Twin` (CSRF); ver [`docs/26-seguridad-api-local.md`](docs/26-seguridad-api-local.md).
+- Contraseñas OPC UA en el almacén de credenciales del sistema, por servidor y usuario; sin credenciales en el repositorio.
 - Las decisiones físicas, tags y escalados concretos los define el usuario en el mapping.

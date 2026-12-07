@@ -11,6 +11,7 @@ from app.plc.adapter_base import ReconnectingAdapter
 from app.plc.config import OpcUaSettings, PlcConfig
 from app.plc.manager import PlcManager
 from app.plc.memory import InMemoryNodes
+from tests.conftest import local_client
 from tests.test_bridge_transports import command, node
 from tests.test_engine_machines import motor_plant
 
@@ -91,7 +92,11 @@ def test_config_defaults_roundtrip_and_validation(client: TestClient) -> None:
     assert default["s7"] is None and default["opcua"] is None and default["on_comm_loss"] == "hold"
     body = {
         "s7": {"host": "192.168.0.10", "rack": 0, "slot": 1},
-        "opcua": {"url": "opc.tcp://192.168.0.10:4840", "username": "twin", "password_env": "X_PW"},
+        "opcua": {
+            "url": "opc.tcp://192.168.0.10:4840",
+            "username": "twin",
+            "password_env": "ITWIN_OPCUA_PW",
+        },
         "poll_s": 0.1,
         "stale_after_s": 2.0,
         "on_comm_loss": "safe_state",
@@ -123,10 +128,10 @@ def test_config_is_persisted(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> 
     from app.main import create_app
 
     monkeypatch.setenv("ITWIN_DATA_DIR", str(tmp_path))
-    with TestClient(create_app()) as c:
+    with local_client(create_app()) as c:
         c.put(f"{P}/config", json={"s7": {"host": "10.0.0.5"}, "poll_s": 0.2})
     assert (tmp_path / "plc.json").is_file()
-    with TestClient(create_app()) as c2:
+    with local_client(create_app()) as c2:
         cfg = c2.get(f"{P}/config").json()
         assert cfg["s7"]["host"] == "10.0.0.5" and cfg["poll_s"] == 0.2
         assert "write" not in str(cfg).lower()  # el permiso de escritura nunca se guarda
@@ -177,12 +182,14 @@ def test_missing_password_variable_is_reported(
     setup_plant_and_mapping(client)
     m = manager(client)
     m._check_libraries = False  # noqa: SLF001
-    monkeypatch.delenv("ITWIN_TEST_PW", raising=False)
-    cfg = {"opcua": {"url": "opc.tcp://x:4840", "username": "u", "password_env": "ITWIN_TEST_PW"}}
+    monkeypatch.delenv("ITWIN_OPCUA_TEST_PW", raising=False)
+    cfg = {
+        "opcua": {"url": "opc.tcp://x:4840", "username": "u", "password_env": "ITWIN_OPCUA_TEST_PW"}
+    }
     assert client.put(f"{P}/config", json=cfg).status_code == 200
     r = client.post(f"{P}/connect")
     assert r.status_code == 422 and r.json()["error"]["code"] == "missing_credentials"
-    assert "ITWIN_TEST_PW" in r.json()["error"]["message"]
+    assert "ITWIN_OPCUA_TEST_PW" in r.json()["error"]["message"]
 
 
 # --- ciclo de vida -----------------------------------------------------------------------------

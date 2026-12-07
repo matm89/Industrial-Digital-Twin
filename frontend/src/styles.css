@@ -133,6 +133,14 @@ table.grid td.mono, .mono { font-family: Consolas, "Courier New", monospace; fon
 .modal .body { padding: 12px; }
 .modal .foot { padding: 8px 12px; display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--line); background: #fafbfc; }
 .modal .flt label { flex-basis: 90px; }
+.modal.wide { width: 760px; }
+.modal.wide .body { padding: 0; }
+.help .tabs { padding: 8px 12px 0; border-bottom: 1px solid var(--tint-border); }
+.help-body { padding: 4px 16px 12px; max-height: 62vh; overflow-y: auto; line-height: 1.5; }
+.help-body h4 { margin: 12px 0 4px; color: var(--blue); font-size: 12px; }
+.help-body ul, .help-body ol { margin: 4px 0; padding-left: 20px; }
+.help-body li { margin: 3px 0; }
+.help-body code { background: var(--tint); padding: 0 4px; border-radius: 2px; font-size: 11px; }
 .hint { color: var(--label); font-size: 10.5px; margin: 4px 0 0; }
 
 .sim-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; background: var(--tint); border-bottom: 1px solid var(--tint-border); }

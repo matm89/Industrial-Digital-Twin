@@ -61,10 +61,11 @@ export function Modal(props: {
   children: ReactNode;
   onClose: () => void;
   footer: ReactNode;
+  wide?: boolean;
 }) {
   return (
     <div className="overlay" onMouseDown={props.onClose}>
-      <div className="modal" onMouseDown={(e) => e.stopPropagation()}>
+      <div className={`modal${props.wide ? " wide" : ""}`} onMouseDown={(e) => e.stopPropagation()}>
         <h3>{props.title}</h3>
         <div className="body">{props.children}</div>
         <div className="foot">{props.footer}</div>

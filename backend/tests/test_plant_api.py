@@ -72,9 +72,11 @@ def test_connection_rejects_mixing(client: TestClient) -> None:
 
 def test_put_plant_and_validation(client: TestClient) -> None:
     body = {"name": "Banco", "components": [water_tank("t1")], "connections": []}
-    assert client.put(P, json=body).status_code == 200  # borrador con huérfano
+    assert client.put(P, json=body).status_code == 200  # equipo suelto: se simula aislado
     rep = client.get(f"{P}/validation").json()
-    assert rep["valid"] is False and rep["issues"][0]["code"] == "orphan_component"
+    assert rep["valid"] is True
+    assert rep["issues"][0]["code"] == "orphan_component"
+    assert rep["issues"][0]["severity"] == "warning"
     bad = {"components": [water_tank("t1"), water_tank("t1")], "connections": []}
     r = client.put(P, json=bad)
     assert r.status_code == 422 and r.json()["error"]["code"] == "plant_invalid"

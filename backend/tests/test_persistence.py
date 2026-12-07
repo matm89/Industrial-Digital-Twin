@@ -10,14 +10,14 @@ from app.config import Settings
 from app.domain.plant import Plant
 from app.persistence import PersistenceError, write_json_atomic
 from app.store import PlantStore, TemplateStore
-from tests.conftest import sensor, valve, water_tank
+from tests.conftest import local_client, sensor, valve, water_tank
 
 
 def make_client(data_dir: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     monkeypatch.setenv("ITWIN_DATA_DIR", str(data_dir))
     from app.main import create_app
 
-    return TestClient(create_app())
+    return local_client(create_app())
 
 
 def test_settings_default_is_memory_only() -> None:

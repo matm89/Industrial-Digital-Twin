@@ -146,7 +146,7 @@ def load(plant: dict[str, Any]) -> None:
 
 def test_rejects_invalid_plant() -> None:
     with pytest.raises(ModelError) as exc:
-        load({"components": [water_tank("solo")]})  # huérfano
+        load({"components": [water_tank("t"), water_tank("t")]})  # id duplicado
     assert exc.value.code == "plant_invalid" and exc.value.details
 
 

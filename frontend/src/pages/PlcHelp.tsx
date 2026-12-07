@@ -1,0 +1,188 @@
+import { useState, type ReactNode } from "react";
+import { Modal, Tabs } from "../components";
+
+type Topic = "general" | "s7" | "opcua" | "plcsim" | "tiempos";
+
+const TOPICS: { id: Topic; label: string }[] = [
+  { id: "general", label: "Pasos" },
+  { id: "s7", label: "S7comm" },
+  { id: "opcua", label: "OPC UA" },
+  { id: "plcsim", label: "PLCSIM Advanced" },
+  { id: "tiempos", label: "Tiempos y fallos" },
+];
+
+const C = ({ children }: { children: ReactNode }) => <code>{children}</code>;
+
+function General() {
+  return (
+    <>
+      <p>
+        El gemelo simula el proceso; el PLC sigue mandando (control, enclavamientos y seguridad).
+        Para enlazarlos:
+      </p>
+      <ol>
+        <li>
+          <b>Mapping PLC</b>: asigna a cada señal su transporte (S7comm, OPC UA o PLCSIM) y su
+          dirección, nodo o variable. Solo se conectan los transportes que usa el mapping activo.
+        </li>
+        <li>
+          <b>Conexión PLC</b> (esta pantalla): marca esos transportes, rellena sus datos y pulsa{" "}
+          <b>Guardar</b>.
+        </li>
+        <li>
+          Pulsa <b>Conectar</b>. La tabla «Transportes» muestra el estado de cada enlace y su último
+          error. Si el servidor no responde, el enlace sigue reintentando solo.
+        </li>
+        <li>
+          Comprueba en <b>Simulación</b> que llegan las órdenes del PLC con la escritura vetada.
+        </li>
+        <li>
+          Solo cuando todo cuadre y con autorización, <b>Habilitar escritura…</b>: el gemelo escribe
+          las medidas de las señales con «escritura autorizada». Se veta sola al desconectar.
+        </li>
+      </ol>
+      <p className="hint">
+        Usa siempre un PLC de pruebas o PLCSIM en una red aislada. El gemelo no es un sistema de
+        seguridad funcional. Para cambiar la configuración hay que desconectar antes.
+      </p>
+    </>
+  );
+}
+
+function S7() {
+  return (
+    <>
+      <p>Acceso directo a marcas (M) y bloques de datos (DB) por S7comm.</p>
+      <h4>En la app</h4>
+      <ul>
+        <li><b>Host / IP</b>: dirección de la CPU, p. ej. <C>192.168.0.10</C>.</li>
+        <li><b>Rack</b> y <b>Slot</b>: en S7-1200/1500 normalmente rack 0 y slot 1 (compruébalo en tu configuración de hardware).</li>
+        <li><b>Puerto</b>: 102 (ISO-on-TCP), salvo que uses una pasarela.</li>
+        <li>En el mapping: área <C>M</C> o <C>DB</C>, número de DB, byte y bit (BOOL) y tipo (INT, REAL…).</li>
+      </ul>
+      <h4>En TIA Portal (S7-1500)</h4>
+      <ul>
+        <li>Propiedades de la CPU → Protección y seguridad → Mecanismos de conexión → <b>Permitir acceso vía comunicación PUT/GET del interlocutor remoto</b>.</li>
+        <li>En cada DB que use el gemelo: propiedades → desmarcar <b>Acceso optimizado al bloque</b>, y compilar y cargar.</li>
+        <li>Los offsets del mapping deben coincidir con la columna «Offset» del DB tras compilar.</li>
+      </ul>
+      <p className="hint">
+        Antes de conectar puedes comprobar el enlace sin escribir nada:{" "}
+        <C>python -m app.plc.probe s7 --host &lt;ip&gt; --read DB1:0:REAL</C>.
+      </p>
+    </>
+  );
+}
+
+function OpcUa() {
+  return (
+    <>
+      <p>Lectura y escritura por NodeId en el servidor OPC UA del PLC, de OpenPLC o de una pasarela.</p>
+      <h4>En la app</h4>
+      <ul>
+        <li>
+          <b>URL</b>: <C>opc.tcp://host:puerto</C> y, si el servidor la tiene, su ruta. El S7-1500
+          usa el puerto 4840 por defecto, p. ej. <C>opc.tcp://192.168.0.10:4840</C>.
+        </li>
+        <li><b>Usuario</b>: déjalo vacío para acceso anónimo.</li>
+        <li>
+          <b>Contraseña</b>: con usuario, escríbela y pulsa <b>Guardar contraseña</b>. Se guarda
+          cifrada en el almacén de credenciales del sistema (Administrador de credenciales de
+          Windows), <b>una por servidor y usuario</b>: si cambias la URL o el usuario, la pantalla
+          te dice si ese servidor ya tiene una. Para cambiarla, escribe otra y guárdala; para
+          quitarla, <b>Borrar</b>. Nunca se escribe en los ficheros del proyecto.
+        </li>
+        <li>
+          En el mapping, el NodeId de cada variable: <C>ns=3;s="DB_Twin"."Level"</C> o, mejor,
+          con la URI del espacio de nombres, que no cambia entre arranques:{" "}
+          <C>nsu=urn:mi-servidor;s=Tank01.Level</C>.
+        </li>
+      </ul>
+      <h4>En TIA Portal (S7-1500)</h4>
+      <ul>
+        <li>Propiedades de la CPU → OPC UA → Servidor → <b>Activar servidor OPC UA</b> (requiere licencia de runtime OPC UA).</li>
+        <li>Variables visibles: en el DB, marca «Accesible desde HMI/OPC UA» y, para las que el gemelo escribe, «Escribible desde HMI/OPC UA».</li>
+        <li>Usuarios: en «Autenticación de usuarios», añade el usuario y la contraseña que pondrás aquí, o permite el acceso de invitado.</li>
+        <li>
+          Política de seguridad: hoy el gemelo conecta <b>sin cifrado</b>; el servidor debe admitir
+          la política «None». Úsalo solo en redes de laboratorio.
+        </li>
+      </ul>
+      <p className="hint">
+        Para localizar NodeIds, abre el servidor con un cliente como UaExpert y copia el NodeId de
+        cada variable.
+      </p>
+    </>
+  );
+}
+
+function PlcSim() {
+  return (
+    <>
+      <p>
+        Conexión directa a un PLC virtual de S7-PLCSIM Advanced (solo Windows) por nombre simbólico
+        de variable. Funciona también con DB optimizados.
+      </p>
+      <h4>En la app</h4>
+      <ul>
+        <li><b>Instancia</b>: el nombre de la instancia tal como aparece en el Control Panel de PLCSIM Advanced.</li>
+        <li>
+          <b>DLL de la API</b>: déjalo vacío para usar la versión instalada más reciente. Si la
+          indicas, debe ser una ruta local que termine en{" "}
+          <C>Siemens.Simatic.Simulation.Runtime.Api.x64.dll</C> (nunca una ruta de red).
+        </li>
+        <li>En el mapping, el símbolo de cada variable, p. ej. <C>DB_TwinToPLC.Tank01.Level</C>.</li>
+      </ul>
+      <h4>En PLCSIM Advanced</h4>
+      <ul>
+        <li>Crea y arranca la instancia (Run o Stop: la memoria debe estar accesible) y carga el programa desde TIA Portal.</li>
+        <li>Tras cargar un programa nuevo, desconecta y vuelve a conectar para refrescar la lista de variables.</li>
+      </ul>
+    </>
+  );
+}
+
+function Tiempos() {
+  return (
+    <>
+      <ul>
+        <li><b>Timeout</b>: espera máxima de cada operación de red antes de darla por fallida (0,2–30 s).</li>
+        <li><b>Espera reconexión</b>: pausa entre reintentos tras perder el enlace (0–60 s). El primer reintento es inmediato.</li>
+        <li><b>Sondeo</b>: cada cuánto se leen las órdenes del PLC y se escriben las medidas (0,01–5 s).</li>
+        <li><b>Lectura caduca</b>: una lectura más vieja que esto cuenta como pérdida de comunicación; debe ser mayor que el sondeo.</li>
+        <li>
+          <b>Si falla el enlace</b>: <i>Mantener las últimas órdenes</i> (el PLC real sigue mandando) o{" "}
+          <i>Estado seguro</i> (como una pérdida de alimentación: válvulas a su posición de fallo y
+          motores parados, que no rearrancan solos).
+        </li>
+      </ul>
+      <p className="hint">
+        Valores de partida razonables en red local: timeout 2 s, reconexión 2 s, sondeo 0,05 s,
+        lectura caduca 1 s.
+      </p>
+    </>
+  );
+}
+
+export function PlcHelp({ onClose }: { onClose: () => void }) {
+  const [topic, setTopic] = useState<Topic>("general");
+  return (
+    <Modal
+      wide
+      title="Cómo configurar las conexiones con el PLC"
+      onClose={onClose}
+      footer={<button className="btn primary" onClick={onClose}>Cerrar</button>}
+    >
+      <div className="help">
+        <Tabs tabs={TOPICS} active={topic} onChange={setTopic} />
+        <div className="help-body">
+          {topic === "general" && <General />}
+          {topic === "s7" && <S7 />}
+          {topic === "opcua" && <OpcUa />}
+          {topic === "plcsim" && <PlcSim />}
+          {topic === "tiempos" && <Tiempos />}
+        </div>
+      </div>
+    </Modal>
+  );
+}

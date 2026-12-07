@@ -4,6 +4,47 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
+## [0.18.0] - 2026-12-07
+
+### Añadido
+- **Contraseña OPC UA desde la app**: en «Conexión PLC», campo *Contraseña* con «Guardar
+  contraseña» y «Borrar». Se guarda cifrada en el almacén de credenciales del sistema (en Windows,
+  el Administrador de credenciales; dependencia nueva `keyring`), **una por servidor y usuario**
+  (`usuario@url`): al cambiar la URL o el usuario se usa la de ese servidor. La API solo dice si
+  hay una guardada (`GET/PUT/DELETE /api/v1/plc/credentials/opcua`); nunca la devuelve ni la
+  escribe en `plc.json`. `ITWIN_CREDENTIAL_STORE=memory` la guarda solo en memoria (equipos sin
+  almacén del sistema).
+- **Ayuda «ⓘ Cómo configurar»** en «Conexión PLC»: guía con pestañas (Pasos, S7comm, OPC UA,
+  PLCSIM Advanced, Tiempos y fallos) que explica qué rellenar en cada transporte, qué preparar en
+  TIA Portal y qué significa cada estado o error del enlace.
+
+### Seguridad
+- `password_env` ya no puede leer cualquier variable de entorno (auditoría SEC-003): solo nombres
+  `ITWIN_OPCUA_*`. Antes, quien pudiera cambiar la configuración podía enviar p. ej. un token del
+  equipo a un servidor OPC UA arbitrario. La contraseña guardada en el almacén tiene prioridad.
+  Un `plc.json` antiguo con otro nombre sigue cargando, pero al conectar pide guardar la contraseña.
+- Con usuario y sin contraseña guardada ni variable, conectar da `missing_credentials` con
+  instrucciones (antes se enviaba una contraseña vacía).
+- **API local protegida frente a webs ajenas** (auditoría SEC-001, SEC-011; doc 26): solo se aceptan
+  hosts loopback (DNS rebinding), los cambios exigen la cabecera `X-Industrial-Twin: 1` y un `Origin`
+  propio (CSRF), y se envían CSP y cabeceras anti-*iframe*. Scripts propios que usen la API deben
+  añadir esa cabecera.
+- Escuchar en la red (`--host 0.0.0.0`) avisa en el log de que la API queda sin autenticación
+  (SEC-007); acepta cualquier host salvo que se fije `ITWIN_ALLOWED_HOSTS`.
+- `plcsim.api_dll` solo admite una ruta local y absoluta a la DLL de Siemens, nunca de red
+  (SEC-002: una DLL ajena ejecutaría código en el proceso).
+- El ejecutable ya no lee `.env` de la carpeta actual (SEC-008).
+- Vite 5.4.11 → 5.4.21 (SEC-010, solo servidor de desarrollo).
+- Tests: 683 → 728.
+
+### Cambiado
+- **Equipos sueltos**: un componente sin conexiones ya no impide simular. `orphan_component` pasa
+  de error a aviso y el motor simula el equipo aislado: un depósito mantiene su nivel o presión
+  con sus interruptores y sensores; una válvula hace su carrera con finales de carrera y caudal 0;
+  un compresor arranca y para con sus rampas y `run_fb`, sin bombear ni disparos/alarmas por
+  presión (no hay presiones que vigilar). Un elemento conectado a medias sigue siendo un error de
+  topología. Ver `docs/27-equipos-sueltos.md`.
+
 ### Pendiente
 - Probar `plcsim` contra PLCSIM Advanced real (la parte .NET no tiene pruebas automáticas).
 - **Prueba de laboratorio** (OpenPLC Runtime v4 en Docker, pasarela OPC UA, y S7-1500 real):

@@ -17,7 +17,7 @@ nombres simbólicos (``DB_TwinToPLC.Tank01.Level``) funciona también con DB opt
 import re
 import sys
 from collections.abc import Callable
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any, Protocol
 
 from app.plc.adapter_base import AdapterUnavailable, Clock, ReconnectingAdapter
@@ -163,6 +163,23 @@ def find_api_dll(root: Path = DEFAULT_API_ROOT) -> Path | None:
     return max(found, key=version) if found else None
 
 
+def check_api_dll(api_dll: str | None) -> None:
+    """Rechaza rutas de DLL peligrosas: se cargan dentro del proceso y ejecutarían su código.
+
+    Solo se admite una ruta local y absoluta al fichero de Siemens (``DLL_NAME``); nunca una
+    ruta de red (``\\\\servidor\\recurso``), que además enviaría el hash NTLM del usuario.
+    """
+    if api_dll is None:
+        return
+    text = api_dll.strip()
+    if text.startswith(("\\\\", "//")) or text.lower().startswith(("\\\\?\\unc", "\\\\.\\")):
+        raise ValueError("api_dll no puede ser una ruta de red")
+    if not PureWindowsPath(text).is_absolute():
+        raise ValueError("api_dll debe ser una ruta absoluta (p. ej. C:\\...\\API\\<versión>\\...)")
+    if PureWindowsPath(text).name.lower() != DLL_NAME.lower():
+        raise ValueError(f"api_dll debe apuntar a {DLL_NAME}")
+
+
 _api: dict[str, Any] = {}  # tipos .NET cargados (la DLL se carga una vez por proceso)
 
 
@@ -177,6 +194,10 @@ def _load_api(api_dll: str | None) -> dict[str, Any]:
         raise AdapterUnavailable(
             "Falta pythonnet: instala el extra con pip install 'industrial-twin-backend[plcsim]'"
         ) from exc
+    try:
+        check_api_dll(api_dll)
+    except ValueError as exc:
+        raise AdapterUnavailable(str(exc)) from exc
     path = Path(api_dll) if api_dll else find_api_dll()
     if path is None or not path.is_file():
         raise AdapterUnavailable(

@@ -1,3 +1,4 @@
+import os
 from collections.abc import Iterator
 from typing import Any
 
@@ -6,10 +7,18 @@ from fastapi.testclient import TestClient
 
 from app.main import create_app
 
+# los tests nunca tocan el almacén de credenciales real del equipo
+os.environ["ITWIN_CREDENTIAL_STORE"] = "memory"
+
+
+def local_client(app: Any) -> TestClient:
+    """Cliente como el frontend: host loopback y cabecera anti-CSRF (ver ``app.security``)."""
+    return TestClient(app, base_url="http://127.0.0.1", headers={"X-Industrial-Twin": "1"})
+
 
 @pytest.fixture
 def client() -> Iterator[TestClient]:
-    with TestClient(create_app()) as c:
+    with local_client(create_app()) as c:
         yield c
 
 

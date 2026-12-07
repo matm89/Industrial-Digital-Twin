@@ -19,8 +19,9 @@ name = os.environ.get("ITWIN_ASSET_NAME", "IndustrialTwin")
 datas = [(str(dist), "frontend")]
 binaries = []
 hiddenimports = collect_submodules("app") + collect_submodules("uvicorn")
-# adaptadores PLC opcionales: se incluyen si están instalados (pythonnet solo en Windows, PLCSIM)
-for package in ("snap7", "asyncua", "pythonnet", "clr_loader"):
+# adaptadores PLC opcionales: se incluyen si están instalados (pythonnet solo en Windows, PLCSIM).
+# keyring: sus backends (Administrador de credenciales de Windows) se descubren por entry points.
+for package in ("snap7", "asyncua", "pythonnet", "clr_loader", "keyring"):
     try:
         d, b, h = collect_all(package)
     except Exception:  # noqa: BLE001

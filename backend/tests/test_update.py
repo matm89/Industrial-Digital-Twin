@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from fastapi.testclient import TestClient
 
 from app import __version__
 from app.main import create_app
@@ -25,6 +24,7 @@ from app.update import (
     parse_version,
     update_executable,
 )
+from tests.conftest import local_client
 
 REPO = "matm89/Industrial-Digital-Twin"
 ROOT = Path(__file__).resolve().parents[2]
@@ -223,7 +223,7 @@ def test_status_checks_in_background_and_caches() -> None:
 
 
 def test_version_endpoint_reports_backend_and_latest_release() -> None:
-    with TestClient(create_app()) as c:
+    with local_client(create_app()) as c:
         c.app.state.update_checker = UpdateChecker(  # type: ignore[attr-defined]
             __version__, REPO, http=FakeHttp("v99.0.0")
         )
@@ -238,7 +238,7 @@ def test_version_endpoint_reports_backend_and_latest_release() -> None:
 
 def test_version_endpoint_without_update_check(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ITWIN_UPDATE_CHECK", "false")
-    with TestClient(create_app()) as c:
+    with local_client(create_app()) as c:
         body = c.get("/api/v1/version").json()
     assert body["update"] == {
         "current": __version__,

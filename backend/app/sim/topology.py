@@ -4,7 +4,9 @@ Cada válvula une un depósito aguas arriba con un depósito aguas abajo, o desc
 atmósfera si su salida no está conectada. Cada compresor lleva gas de un depósito de
 aspiración a uno de descarga. La descarga es obligatoria; la aspiración también, salvo en un
 compresor de aire, que sin conexión aspira de la atmósfera. Los motores no tienen puertos de
-fluido y funcionan por su cuenta. Se rechazan (con un código) las configuraciones que el
+fluido y funcionan por su cuenta. Una válvula o un compresor sin ninguna conexión se simula
+aislado (banco de pruebas): responde a sus órdenes, pero no mueve fluido (enlace con
+``upstream`` y ``downstream`` a ``None``). Se rechazan (con un código) las configuraciones que el
 motor todavía no sabe resolver; la planta debe ser además válida (`validate_plant`).
 """
 
@@ -35,6 +37,11 @@ class ValveLink:
     upstream: str | None  # depósito de la entrada (aspiración en un compresor); None = atmósfera
     downstream: str | None  # depósito de la salida; None = atmósfera (solo válvulas)
     fluid: Fluid
+
+    @property
+    def isolated(self) -> bool:
+        """Elemento sin ninguna conexión: se prueba suelto y no mueve fluido."""
+        return self.upstream is None and self.downstream is None
 
 
 @dataclass(frozen=True)
@@ -85,6 +92,10 @@ def build_topology(plant: Plant) -> Topology:
     compressors: dict[str, ValveLink] = {}
     for comp in plant.components:
         if not isinstance(comp, Valve | Compressor):
+            continue
+        if comp.id not in into and comp.id not in out_of:  # suelto: se prueba aislado
+            isolated = ValveLink(comp.id, None, None, comp.fluid)
+            (compressors if isinstance(comp, Compressor) else links)[comp.id] = isolated
             continue
         air_intake = isinstance(comp, Compressor) and comp.gas is Gas.AIR
         if comp.id not in into and not air_intake:

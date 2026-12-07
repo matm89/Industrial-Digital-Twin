@@ -189,6 +189,8 @@ def main(argv: list[str] | None = None) -> int:
     from app.config import get_settings
     from app.main import create_app
 
+    if args.host:
+        os.environ["ITWIN_HOST"] = args.host  # la API decide con él qué hosts acepta
     settings = get_settings()
     host = args.host or settings.host
     port = args.port or settings.port

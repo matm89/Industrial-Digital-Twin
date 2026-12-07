@@ -2,12 +2,12 @@ from datetime import datetime
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
 
 from app import __version__
 from app.main import create_app
+from tests.conftest import local_client
 
-client = TestClient(create_app())
+client = local_client(create_app())
 
 
 def test_health_ok() -> None:
@@ -51,7 +51,7 @@ def test_serves_the_built_frontend_without_hiding_the_api(
     monkeypatch.setenv("ITWIN_STATIC_DIR", str(tmp_path))
     from app.main import create_app
 
-    with TestClient(create_app()) as c:
+    with local_client(create_app()) as c:
         assert "twin ui" in c.get("/").text
         assert c.get("/api/v1/health").json()["status"] == "ok"
         missing = c.get("/api/v1/no_existe")
@@ -64,5 +64,5 @@ def test_no_frontend_mounted_when_directory_is_missing(
     monkeypatch.setenv("ITWIN_STATIC_DIR", str(tmp_path / "nada"))
     from app.main import create_app
 
-    with TestClient(create_app()) as c:
+    with local_client(create_app()) as c:
         assert c.get("/").status_code == 404

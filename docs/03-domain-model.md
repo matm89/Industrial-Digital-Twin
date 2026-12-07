@@ -58,6 +58,6 @@ offset, ruido opcional y fallo simulado. Salida: valor medido y calidad.
 -   Los `id` de equipos y sensores admiten tags de planta como `03-XV-101`: letras, números, `-` y
     `_`, empiezan por letra o número y llegan a 64 caracteres. El punto está reservado como
     separador (`id.puerto`, `id.señal`).
--   Validar que no existan conexiones incompatibles o componentes
-    huérfanos.
+-   Validar que no existan conexiones incompatibles. Un componente sin
+    conexiones es un aviso (`orphan_component`) y se simula aislado.
 -   Versionar el esquema de configuración.

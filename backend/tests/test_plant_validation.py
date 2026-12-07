@@ -188,7 +188,7 @@ def test_range_warning_does_not_invalidate() -> None:
     p = with_sensors([sensor(range_max=500_000.0)], comps)  # por debajo de la presión de trabajo
     rep = validate_plant(p)
     warnings = [i for i in rep.issues if i.severity == "warning"]
-    assert [w.code for w in warnings] == ["range_may_clip"]
+    assert [w.code for w in warnings if w.code != "orphan_component"] == ["range_may_clip"]
     assert not any(i.code == "range_may_clip" for i in rep.issues if i.severity == "error")
 
 
