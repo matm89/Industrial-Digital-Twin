@@ -135,3 +135,27 @@ def test_plc_commands_are_reported_each_step() -> None:
     assert runner.stats.plc_commands == {"m1.run_cmd": False}  # la última leída
     runner.attach_bridge(None)
     assert runner.stats.plc_commands == {}
+
+
+class WritePort(ScriptedPort):
+    def write_feedback(
+        self, values: Mapping[str, Value | None], line_faults: Mapping[str, str] | None = None
+    ) -> WriteResult:
+        return WriteResult(
+            written=["m1.run_fb"],
+            skipped=[BridgeIssue("m1.fault", "not_authorized", "")],
+            issues=[BridgeIssue("m1.speed", "write_failed", "BadNotWritable")],
+        )
+
+
+def test_plc_writes_report_each_signal() -> None:
+    runner, _ = make()
+    runner.attach_bridge(WritePort())
+    runner.step(1.0)
+    assert runner.stats.plc_writes == {
+        "m1.run_fb": {"status": "written", "message": ""},
+        "m1.fault": {"status": "not_authorized", "message": ""},
+        "m1.speed": {"status": "write_failed", "message": "BadNotWritable"},
+    }
+    runner.attach_bridge(None)
+    assert runner.stats.plc_writes == {}

@@ -215,6 +215,9 @@ def test_connect_read_write_policy_and_disconnect(client: TestClient) -> None:
     assert stats["plc_commands"] == {"m1.run_cmd": True}  # la pestaña Simulación lo muestra
     wait_cycles(client, client.get(P).json()["link"]["cycles"] + 2)
     assert nodes.values[RUN_FB] is False  # escritura vetada por defecto
+    client.post("/api/v1/simulation/step", json={"dt_s": 1.0})
+    writes = client.get("/api/v1/simulation").json()["stats"]["plc_writes"]
+    assert writes["m1.run_fb"]["status"] == "writes_disabled"  # Simulación dice por qué
 
     on = client.put(f"{P}/write-enabled", json={"enabled": True}).json()
     assert on["write_enabled"] is True and adapter.allow_writes is True
@@ -222,6 +225,9 @@ def test_connect_read_write_policy_and_disconnect(client: TestClient) -> None:
     client.post("/api/v1/simulation/step", json={"dt_s": 1.0})
     wait_cycles(client, cycles + 3)
     assert nodes.values[RUN_FB] is True  # el twin escribió su realimentación
+    client.post("/api/v1/simulation/step", json={"dt_s": 1.0})
+    writes = client.get("/api/v1/simulation").json()["stats"]["plc_writes"]
+    assert writes["m1.run_fb"]["status"] == "written"
     events = [e["code"] for e in client.get("/api/v1/simulation/events").json()]
     assert "plc_write_enabled" in events
 

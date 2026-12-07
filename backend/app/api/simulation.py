@@ -57,6 +57,7 @@ class StatsView(BaseModel):
     plc_issues: list[dict[str, str]]
     plc_comm_lost: list[str]
     plc_commands: dict[str, bool | float]
+    plc_writes: dict[str, dict[str, str]]
 
 
 class StateView(BaseModel):
@@ -85,6 +86,7 @@ def _state(runner: SimulationRunner) -> StateView:
             plc_issues=[asdict(i) for i in st.plc_issues],
             plc_comm_lost=st.plc_comm_lost,
             plc_commands=st.plc_commands,
+            plc_writes=st.plc_writes,
         ),
     )
 

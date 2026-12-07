@@ -60,6 +60,9 @@ class RunnerStats:
     plc_comm_lost: list[str] = field(default_factory=list)  # transportes sin comunicación
     # órdenes leídas del PLC en el último paso (las que mandan sobre la entrada manual)
     plc_commands: dict[str, bool | float] = field(default_factory=dict)
+    # estado de la última escritura de cada señal hacia el PLC: written, writes_disabled,
+    # not_authorized, no_value, bad_quality, write_failed, comm_lost (con su mensaje)
+    plc_writes: dict[str, dict[str, str]] = field(default_factory=dict)
 
 
 class SimulationRunner:
@@ -103,6 +106,7 @@ class SimulationRunner:
         self._comm_lost = set()
         self.stats.plc_comm_lost = []
         self.stats.plc_commands = {}
+        self.stats.plc_writes = {}
 
     def load(self, plant: Plant) -> None:
         if self.is_running_loop:
@@ -199,6 +203,10 @@ class SimulationRunner:
         if self._bridge is not None:
             written = self._bridge.write_feedback(result.signals, result.line_faults)
             self.stats.plc_issues += written.issues
+            writes = {sid: {"status": "written", "message": ""} for sid in written.written}
+            for issue in [*written.skipped, *written.issues]:
+                writes[issue.signal_id] = {"status": issue.code, "message": issue.message}
+            self.stats.plc_writes = writes
         return result
 
     def _track_comm(self, lost: set[str]) -> None:

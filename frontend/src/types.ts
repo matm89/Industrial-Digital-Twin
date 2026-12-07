@@ -146,6 +146,8 @@ export interface SimState {
     plc_comm_lost?: string[];
     /** Órdenes leídas del PLC en el último paso (mandan sobre la entrada manual). */
     plc_commands?: Record<string, boolean | number>;
+    /** Última escritura al PLC de cada señal: estado y motivo. */
+    plc_writes?: Record<string, { status: string; message: string }>;
   };
 }
 

@@ -14,6 +14,17 @@ const STATUS: Record<SimState["status"], string> = {
   faulted: "Con fallo",
 };
 
+// estado de escritura al PLC de una señal → [texto, clase del chip, explicación]
+const WRITE: Record<string, [string, string, string]> = {
+  written: ["escrita", "running", "El gemelo la escribió en el PLC en el último ciclo"],
+  writes_disabled: ["vetada", "paused", "Escritura al PLC vetada: habilítala en Conexión PLC (se veta sola al conectar)"],
+  not_authorized: ["no autorizada", "paused", "En Mapping PLC esta señal tiene Escritura «Solo lectura»: ponla en «Autorizada»"],
+  no_value: ["sin valor", "", "El motor no dio valor para esta señal"],
+  bad_quality: ["medida mala", "paused", "Medida mala sin valor crudo de fallo: no se escribe"],
+  write_failed: ["error", "faulted", "El PLC/servidor rechazó la escritura"],
+  comm_lost: ["sin enlace", "faulted", "Se perdió la comunicación con el PLC"],
+};
+
 function fmt(v: number | boolean | null | undefined): string {
   if (v === null || v === undefined) return "—";
   if (typeof v === "boolean") return v ? "1" : "0";
@@ -107,6 +118,7 @@ export function SimulationPage() {
   const loaded = status !== "unloaded";
   const q = filter.toLowerCase();
   const fromPlc = state?.stats.plc_commands ?? {};
+  const writes = state?.stats.plc_writes ?? {};
 
   return (
     <div className="page">
@@ -229,9 +241,17 @@ export function SimulationPage() {
               Señales hacia el PLC (gemelo → PLC){" "}
               <input className="num-in" style={{ width: 120, marginLeft: 8 }} placeholder="filtrar…" value={filter} onChange={(e) => setFilter(e.target.value)} />
             </h4>
+            {Object.values(writes).some((w) => w.status === "writes_disabled") && (
+              <Message kind="warnmsg">Escritura al PLC vetada: habilítala en Conexión PLC para que el PLC vea estas señales.</Message>
+            )}
+            {Object.entries(writes)
+              .filter(([, w]) => w.status === "write_failed")
+              .map(([id, w]) => (
+                <Message key={id} kind="err">{id}: el PLC rechazó la escritura ({w.message})</Message>
+              ))}
             <div className="grid-wrap" style={{ maxHeight: "none" }}>
               <table className="grid">
-                <thead><tr><th className="num" /><th>Señal</th><th>Valor</th><th>Calidad</th></tr></thead>
+                <thead><tr><th className="num" /><th>Señal</th><th>Valor</th><th>Calidad</th><th>Al PLC</th></tr></thead>
                 <tbody>
                   {data && Object.entries(data.signals)
                     .filter(([id]) => id.toLowerCase().includes(q))
@@ -248,6 +268,18 @@ export function SimulationPage() {
                           </td>
                           <td className={`c ${bad ? "bad" : ""}`}>
                             {a ? (bad ? (a.diagnostic ?? "mala") : a.diagnostic?.endsWith("_undetected") ? `buena (${a.diagnostic})` : "buena") : ""}
+                          </td>
+                          <td className="c">
+                            {writes[id] ? (
+                              <span
+                                className={`chip ${WRITE[writes[id].status]?.[1] ?? ""}`}
+                                title={[WRITE[writes[id].status]?.[2], writes[id].message].filter(Boolean).join(": ")}
+                              >
+                                {WRITE[writes[id].status]?.[0] ?? writes[id].status}
+                              </span>
+                            ) : (
+                              <span className="hint" title="Sin mapping activo hacia el PLC o sin conexión">—</span>
+                            )}
                           </td>
                         </tr>
                       );

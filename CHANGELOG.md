@@ -4,6 +4,13 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
+### Añadido
+- **Simulación dice si cada señal llega al PLC**: columna «Al PLC» en «Señales hacia el PLC» con
+  el estado de la última escritura (escrita, vetada, no autorizada, medida mala, error, sin
+  enlace; el motivo en el texto emergente) y avisos visibles si la escritura está vetada o el
+  PLC/servidor la rechaza. Antes un rechazo del servidor (nodo de solo lectura, tipo distinto…)
+  no se veía en ningún sitio. API: `GET /api/v1/simulation` → `stats.plc_writes`.
+
 ## [0.20.2] - 2026-12-07
 
 ### Añadido
