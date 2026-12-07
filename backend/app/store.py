@@ -16,10 +16,12 @@ from app.domain.plant import Connection, Plant
 from app.domain.sensors import Sensor
 from app.domain.templates import BUILTIN_TEMPLATES, ComponentTemplate
 from app.mapping.models import MappingSet
+from app.mapping.s7_symbols import S7SymbolTable
 from app.persistence import (
     MAPPING_FILE,
     PLANT_FILE,
     PLC_FILE,
+    S7_SYMBOLS_FILE,
     TEMPLATES_FILE,
     PersistenceError,
     read_json,
@@ -201,4 +203,26 @@ class PlcConfigStore:
         self._config = config.model_copy(deep=True)
         if self._path is not None:
             write_json_atomic(self._path, self._config.model_dump(mode="json"))
+        return self.get()
+
+
+class S7SymbolStore:
+    """Variables importadas de TIA Portal para el explorador S7 (``s7_symbols.json``)."""
+
+    def __init__(self, data_dir: Path | None = None) -> None:
+        self._path = None if data_dir is None else data_dir / S7_SYMBOLS_FILE
+        self._table = S7SymbolTable()
+        if self._path is not None and (raw := read_json(self._path)) is not None:
+            try:
+                self._table = S7SymbolTable.model_validate(raw)
+            except ValidationError as exc:
+                raise PersistenceError(f"{self._path} no es válido: {exc}") from exc
+
+    def get(self) -> S7SymbolTable:
+        return self._table.model_copy(deep=True)
+
+    def replace(self, table: S7SymbolTable) -> S7SymbolTable:
+        self._table = table.model_copy(deep=True)
+        if self._path is not None:
+            write_json_atomic(self._path, self._table.model_dump(mode="json"))
         return self.get()

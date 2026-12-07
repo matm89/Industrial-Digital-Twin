@@ -16,7 +16,7 @@ from app.plc.manager import PlcManager
 from app.presence import ClientPresence
 from app.security import CSRF_HEADER, LocalApiGuard
 from app.sim.runner import SimulationRunner
-from app.store import MappingStore, PlantStore, PlcConfigStore, TemplateStore
+from app.store import MappingStore, PlantStore, PlcConfigStore, S7SymbolStore, TemplateStore
 from app.update import UpdateChecker
 
 log = logging.getLogger(__name__)
@@ -44,6 +44,7 @@ def create_app() -> FastAPI:
         app.state.plc_config_store,
         credentials=make_store(settings.credential_store),
         data_dir=settings.data_dir,
+        s7_symbols=S7SymbolStore(settings.data_dir),
     )
     # el lanzador del ejecutable fija on_idle para cerrarse al cerrar la última pestaña
     app.state.presence = ClientPresence(settings.close_grace_s)

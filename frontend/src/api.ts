@@ -23,6 +23,8 @@ import type {
   OpcUaNodeCheck,
   OpcUaEndpoint,
   CertificateInfo,
+  S7CheckReport,
+  S7SymbolsView,
 } from "./types";
 import { loadSchemas } from "./schema";
 
@@ -117,6 +119,14 @@ export const api = {
       `/plc/opcua/browse${nodeId ? `?${new URLSearchParams({ node_id: nodeId })}` : ""}`,
     ),
   opcuaCheck: () => request<OpcUaNodeCheck[]>("GET", "/plc/opcua/check"),
+  s7Symbols: () => request<S7SymbolsView>("GET", "/plc/s7/symbols"),
+  s7Import: (files: { name: string; content_base64: string }[]) =>
+    request<S7SymbolsView>("POST", "/plc/s7/symbols/import", { files }),
+  s7BlockNumber: (name: string, number: number | null) =>
+    request<S7SymbolsView>("PUT", "/plc/s7/symbols/block-number", { name, number }),
+  s7Clear: (source?: string) =>
+    request<S7SymbolsView>("DELETE", `/plc/s7/symbols${source ? `?${new URLSearchParams({ source })}` : ""}`),
+  s7Check: () => request<S7CheckReport>("GET", "/plc/s7/check"),
   opcuaEndpoints: (url: string) =>
     request<OpcUaEndpoint[]>("GET", `/plc/opcua/endpoints?${new URLSearchParams({ url })}`),
   clientCertificate: () => request<CertificateInfo | null>("GET", "/plc/opcua/client-certificate"),

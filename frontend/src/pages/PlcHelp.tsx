@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from "react";
 import { Modal, Tabs } from "../components";
 
-type Topic = "general" | "s7" | "opcua" | "opcuasec" | "plcsim" | "tiempos";
+type Topic = "general" | "s7" | "s7explorer" | "opcua" | "opcuasec" | "plcsim" | "tiempos";
 
 const TOPICS: { id: Topic; label: string }[] = [
   { id: "general", label: "Pasos" },
   { id: "s7", label: "S7comm" },
+  { id: "s7explorer", label: "Explorador S7" },
   { id: "opcua", label: "OPC UA" },
   { id: "opcuasec", label: "OPC UA con certificados" },
   { id: "plcsim", label: "PLCSIM Advanced" },
@@ -67,9 +68,59 @@ function S7() {
         <li>En cada DB que use el gemelo: propiedades → desmarcar <b>Acceso optimizado al bloque</b>, y compilar y cargar.</li>
         <li>Los offsets del mapping deben coincidir con la columna «Offset» del DB tras compilar.</li>
       </ul>
+      <p>
+        Para no escribir offsets a mano, importa las variables de TIA Portal en la pestaña <b>Explorador S7</b> y enlaza
+        cada una con su señal (ver «Explorador S7» en esta ayuda).
+      </p>
       <p className="hint">
         Antes de conectar puedes comprobar el enlace sin escribir nada:{" "}
         <C>python -m app.plc.probe s7 --host &lt;ip&gt; --read DB1:0:REAL</C>.
+      </p>
+    </>
+  );
+}
+
+function S7Explorer() {
+  return (
+    <>
+      <p>
+        S7comm (PUT/GET) solo lee y escribe bytes: no puede preguntar al PLC cómo se llaman sus variables. Por eso el
+        Explorador S7 trabaja con lo que exportas de TIA Portal y calcula las direcciones por ti.
+      </p>
+      <h4>Qué exportar de TIA Portal</h4>
+      <ul>
+        <li>
+          <b>DB de intercambio</b> (lo habitual): en el árbol del proyecto selecciona las DB → clic derecho →{" "}
+          <b>Generar fuente a partir de bloques</b> → <b>Incluir todos los bloques dependientes</b>. Se guarda un{" "}
+          <C>.db</C> (y <C>.udt</C> si usan tipos de datos PLC). Importa todos los ficheros a la vez.
+        </li>
+        <li>
+          <b>Marcas</b>: abre la tabla de variables PLC → botón <b>Exportar</b> → fichero <C>.xlsx</C>. Las entradas y
+          salidas (<C>%I</C>/<C>%Q</C>) se muestran pero no se enlazan: el mapping S7 usa marcas y DB.
+        </li>
+        <li>
+          También vale un <C>.csv</C> con columnas <C>Name</C>, <C>Data Type</C> y <C>Logical Address</C> (p. ej.{" "}
+          <C>%DB5.DBD4</C>).
+        </li>
+      </ul>
+      <h4>En la app</h4>
+      <ol>
+        <li>Pulsa <b>Importar ficheros…</b> y elige los ficheros exportados.</li>
+        <li>
+          Escribe el <b>número de cada DB</b> (la fuente no lo incluye; en TIA se ve como <C>DB_Twin [DB5]</C>). Se
+          recuerda al reimportar.
+        </li>
+        <li>Elige una variable del árbol, la señal y pulsa <b>Enlazar</b>: se guarda en el mapping con área, DB, byte, bit y tipo.</li>
+        <li>
+          <b>Comprobar mapping</b> revisa cada señal S7: que haya una variable importada en esa dirección, que el tipo
+          encaje y que la DB no sea optimizada. Si hay conexión S7 configurada (no hace falta conectar), además lee la
+          dirección del PLC y muestra el valor.
+        </li>
+      </ol>
+      <p className="hint">
+        Las direcciones se calculan con las reglas de acceso estándar (no optimizado). Una DB con «Acceso optimizado al
+        bloque» se importa sin direcciones: desmárcalo, compila y vuelve a generar la fuente. Si cambias la DB en TIA,
+        reimporta el fichero para recalcular los offsets.
       </p>
     </>
   );
@@ -221,6 +272,7 @@ export function PlcHelp({ onClose }: { onClose: () => void }) {
         <div className="help-body">
           {topic === "general" && <General />}
           {topic === "s7" && <S7 />}
+          {topic === "s7explorer" && <S7Explorer />}
           {topic === "opcua" && <OpcUa />}
           {topic === "opcuasec" && <OpcUaSec />}
           {topic === "plcsim" && <PlcSim />}

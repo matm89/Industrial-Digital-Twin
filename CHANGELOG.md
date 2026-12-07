@@ -4,12 +4,23 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
+## [0.21.0] - 2026-12-07
+
 ### Añadido
 - **Simulación dice si cada señal llega al PLC**: columna «Al PLC» en «Señales hacia el PLC» con
   el estado de la última escritura (escrita, vetada, no autorizada, medida mala, error, sin
   enlace; el motivo en el texto emergente) y avisos visibles si la escritura está vetada o el
   PLC/servidor la rechaza. Antes un rechazo del servidor (nodo de solo lectura, tipo distinto…)
   no se veía en ningún sitio. API: `GET /api/v1/simulation` → `stats.plc_writes`.
+- **Explorador S7**: pestaña nueva para mapear S7comm como el Explorador OPC UA. Como S7comm no
+  puede leer los nombres de las variables del PLC, se importan de TIA Portal: fuente de las DB y
+  tipos (`.db`/`.udt`/`.scl`, «Generar fuente a partir de bloques») y tablas de variables
+  (`.xlsx`/`.csv`). Los offsets de las DB se calculan con las reglas de acceso estándar; las DB
+  optimizadas se marcan (S7comm no las lee). Se indica el número de cada DB, se elige una variable
+  y se enlaza con una señal (área, DB, byte, bit y tipo). «Comprobar mapping» cruza cada señal S7
+  con lo importado (variable en esa dirección, tipo, DB optimizada) y, si hay conexión S7
+  configurada, lee la dirección del PLC y explica los errores (DB inexistente, fuera de rango,
+  PUT/GET). Ayuda en «ⓘ Cómo configurar» → «Explorador S7». Doc 30.
 
 ## [0.20.4] - 2026-12-07
 

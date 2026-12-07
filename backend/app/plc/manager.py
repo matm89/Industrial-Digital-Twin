@@ -27,9 +27,10 @@ from app.plc.opcua_explorer import OpcUaExplorer
 from app.plc.pki import ClientCertificateStore, PkiError, ServerTrustStore
 from app.plc.plcsim_adapter import PlcSimTags
 from app.plc.s7_adapter import S7Memory
+from app.plc.s7_explorer import S7Explorer
 from app.sim.engine import SimEvent
 from app.sim.runner import SimulationRunner
-from app.store import MappingStore, PlantStore, PlcConfigStore
+from app.store import MappingStore, PlantStore, PlcConfigStore, S7SymbolStore
 
 LIBRARIES = {"s7": "snap7", "opcua": "asyncua", "plcsim": "pythonnet"}
 EXTRAS = {"s7": "s7", "opcua": "opcua", "plcsim": "plcsim"}
@@ -154,6 +155,7 @@ class PlcManager:
             [PlcSimSettings, PlcConfig], ReconnectingAdapter
         ] = _default_plcsim,
         explorer_factory: Callable[[OpcUaSettings, PlcConfig], OpcUaNodes] | None = None,
+        s7_symbols: S7SymbolStore | None = None,
         env: Mapping[str, str] | None = None,
         credentials: CredentialStore | None = None,
         data_dir: Path | None = None,
@@ -172,6 +174,8 @@ class PlcManager:
         # sesión aparte, de solo lectura, para navegar el servidor y comprobar NodeIds; usa la
         # misma configuración de seguridad que el enlace
         self.opcua_explorer = OpcUaExplorer(configs, explorer_factory or self._build_opcua)
+        # variables importadas de TIA Portal y lectura S7 propia (solo lectura) para comprobar
+        self.s7_explorer = S7Explorer(configs, s7_symbols or S7SymbolStore(), s7_factory)
         self._check_libraries = check_libraries
         self.link: PlcLink | None = None
         self._connected_revision: int | None = None
@@ -268,6 +272,7 @@ class PlcManager:
     def shutdown(self) -> None:
         self.disconnect()
         self.opcua_explorer.close()
+        self.s7_explorer.close()
 
     def set_write_enabled(self, enabled: bool) -> None:
         if self.link is None:

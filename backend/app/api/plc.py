@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.errors import ApiError
+from app.mapping.s7_import import ImportFile, ImportFormatError
 from app.plc.adapter_base import AdapterUnavailable
 from app.plc.config import PlcConfig
 from app.plc.credentials import CredentialStoreUnavailable
@@ -25,6 +26,7 @@ from app.plc.opcua_adapter import (
 from app.plc.opcua_explorer import ExplorerError, NodeCheck
 from app.plc.pki import KEY_SIZES, CertificateInfo, PkiError
 from app.plc.plcsim_adapter import check_api_dll
+from app.plc.s7_explorer import S7CheckReport, S7ExplorerError, S7SymbolsView
 from app.store import MappingStore, PlcConfigStore
 
 T = TypeVar("T")
@@ -207,6 +209,102 @@ def opcua_browse(
 def opcua_check(request: Request, manager: Manager) -> list[NodeCheck]:
     mappings: MappingStore = request.app.state.mapping_store
     return _explorer_call(lambda: manager.opcua_explorer.check(mappings.get()))
+
+
+# --- explorador S7 (variables importadas de TIA Portal; lectura propia, solo lectura) ----------
+MAX_IMPORT_BYTES = 10 * 1024 * 1024
+
+
+class S7ImportFileBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=260, pattern=r"^[^\x00-\x1f/\\]+$")
+    content_base64: str = Field(max_length=MAX_IMPORT_BYTES * 4 // 3 + 4)
+
+
+class S7ImportBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    files: list[S7ImportFileBody] = Field(min_length=1, max_length=50)
+
+
+class S7BlockNumberBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=128)
+    number: int | None = Field(ge=1, le=65_535)
+
+
+def _s7_call(fn: Callable[[], T]) -> T:
+    try:
+        return fn()
+    except S7ExplorerError as exc:
+        raise ApiError(exc.status, exc.code, exc.message) from exc
+    except ImportFormatError as exc:
+        raise ApiError(422, "s7_import_invalid", str(exc)) from exc
+
+
+@router.get(
+    "/s7/symbols",
+    response_model=S7SymbolsView,
+    summary="Variables S7 importadas de TIA Portal (tablas de variables y fuentes de DB)",
+)
+def s7_symbols(manager: Manager) -> S7SymbolsView:
+    return manager.s7_explorer.view()
+
+
+@router.post(
+    "/s7/symbols/import",
+    response_model=S7SymbolsView,
+    summary="Importa ficheros de TIA Portal (.xlsx/.csv de variables, fuentes .db/.udt/.scl)",
+)
+def s7_import(body: S7ImportBody, manager: Manager) -> S7SymbolsView:
+    import base64
+    import binascii
+
+    files: list[ImportFile] = []
+    total = 0
+    for f in body.files:
+        try:
+            data = base64.b64decode(f.content_base64, validate=True)
+        except binascii.Error as exc:
+            message = f"{f.name}: contenido base64 no válido"
+            raise ApiError(422, "s7_import_invalid", message) from exc
+        total += len(data)
+        if total > MAX_IMPORT_BYTES:
+            raise ApiError(422, "s7_import_too_large", "Los ficheros superan 10 MB en total")
+        files.append(ImportFile(f.name, data))
+    return _s7_call(lambda: manager.s7_explorer.import_files(files))
+
+
+@router.put(
+    "/s7/symbols/block-number",
+    response_model=S7SymbolsView,
+    summary="Indica el número de una DB importada (la fuente de TIA no lo incluye)",
+)
+def s7_block_number(body: S7BlockNumberBody, manager: Manager) -> S7SymbolsView:
+    return _s7_call(lambda: manager.s7_explorer.set_block_number(body.name, body.number))
+
+
+@router.delete(
+    "/s7/symbols",
+    response_model=S7SymbolsView,
+    summary="Borra lo importado (todo o solo lo de un fichero)",
+)
+def s7_clear(
+    manager: Manager, source: Annotated[str | None, Query(min_length=1, max_length=260)] = None
+) -> S7SymbolsView:
+    return manager.s7_explorer.clear(source)
+
+
+@router.get(
+    "/s7/check",
+    response_model=S7CheckReport,
+    summary="Comprueba las señales S7 del mapping contra lo importado y leyendo el PLC",
+)
+def s7_check(request: Request, manager: Manager) -> S7CheckReport:
+    mappings: MappingStore = request.app.state.mapping_store
+    return _s7_call(lambda: manager.s7_explorer.check(mappings.get()))
 
 
 # --- seguridad OPC UA: endpoints, certificado de cliente y servidores confiados ---------------

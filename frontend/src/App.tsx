@@ -4,6 +4,7 @@ import { EquipmentPage } from "./pages/Equipment";
 import { MappingPage } from "./pages/Mapping";
 import { OpcUaExplorerPage } from "./pages/OpcUaExplorer";
 import { PlcPage } from "./pages/Plc";
+import { S7ExplorerPage } from "./pages/S7Explorer";
 import { SimulationPage } from "./pages/Simulation";
 import type { VersionInfo } from "./types";
 
@@ -13,6 +14,7 @@ const ROUTES = [
   { id: "equipos", label: "Equipos", page: <EquipmentPage /> },
   { id: "mapping", label: "Mapping PLC", page: <MappingPage /> },
   { id: "opcua", label: "Explorador OPC UA", page: <OpcUaExplorerPage /> },
+  { id: "s7", label: "Explorador S7", page: <S7ExplorerPage /> },
   { id: "plc", label: "Conexión PLC", page: <PlcPage /> },
   { id: "simulacion", label: "Simulación", page: <SimulationPage /> },
 ] as const;

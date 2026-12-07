@@ -15,6 +15,7 @@ PLANT_FILE = "plant.json"
 TEMPLATES_FILE = "templates.json"
 MAPPING_FILE = "mapping.json"
 PLC_FILE = "plc.json"
+S7_SYMBOLS_FILE = "s7_symbols.json"
 
 
 class PersistenceError(Exception):

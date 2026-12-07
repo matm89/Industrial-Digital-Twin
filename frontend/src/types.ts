@@ -318,6 +318,60 @@ export interface OpcUaNodeCheck {
   compatible_plc_types: string[];
 }
 
+/** Variable importada de TIA Portal para el explorador S7 (direcciones ya calculadas). */
+export interface S7SymbolView {
+  path: string[];
+  name: string;
+  data_type: string;
+  area: "I" | "Q" | "M" | "DB" | null;
+  block: string | null;
+  db_number: number | null;
+  byte_offset: number | null;
+  bit_offset: number | null;
+  address: string;
+  comment: string | null;
+  source: string;
+  plc_types: string[];
+  linkable: boolean;
+  reason: string | null;
+}
+
+export interface S7BlockView {
+  name: string;
+  number: number | null;
+  optimized: boolean;
+  source: string;
+  symbols: number;
+}
+
+export interface S7SymbolsView {
+  blocks: S7BlockView[];
+  symbols: S7SymbolView[];
+  warnings: string[];
+  sources: string[];
+}
+
+export type S7CheckStatus = "ok" | "not_in_import" | "type_mismatch" | "optimized_db" | "read_error";
+
+export interface S7Check {
+  signal_id: string;
+  address: string;
+  plc_type: string;
+  enabled: boolean;
+  status: S7CheckStatus;
+  message: string;
+  symbol: string | null;
+  symbol_type: string | null;
+  read: boolean;
+  value: boolean | number | null;
+}
+
+export interface S7CheckReport {
+  plc: "read" | "not_configured" | "unreachable" | "unavailable";
+  plc_message: string | null;
+  items: S7Check[];
+}
+
 export type OpcUaPolicy =
   | "None"
   | "Basic128Rsa15"

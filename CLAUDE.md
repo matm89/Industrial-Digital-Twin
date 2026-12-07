@@ -107,6 +107,7 @@ caudal, e intercambiar señales con un PLC Siemens S7-1500.
 -   Documentar decisiones relevantes en `docs/` o ADRs.
 -   Evitar abstracciones prematuras, pero mantener los límites
     arquitectónicos anteriores.
+-   Responder con respuestas cortas y concisas.
 
 ## Criterios de calidad
 
