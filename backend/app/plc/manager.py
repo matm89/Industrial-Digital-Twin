@@ -11,6 +11,7 @@ import re
 import sys
 from collections.abc import Callable, Mapping
 from dataclasses import asdict
+from pathlib import Path
 from typing import Any
 
 from app.domain.plant import plant_signals
@@ -21,7 +22,9 @@ from app.plc.config import OpcUaSettings, PlcConfig, PlcSimSettings, S7Settings
 from app.plc.credentials import CredentialStore, CredentialStoreUnavailable, MemoryCredentialStore
 from app.plc.link import PlcLink
 from app.plc.memory import PlcCommError
-from app.plc.opcua_adapter import OpcUaNodes
+from app.plc.opcua_adapter import OpcUaNodes, OpcUaSecurity
+from app.plc.opcua_explorer import OpcUaExplorer
+from app.plc.pki import ClientCertificateStore, PkiError, ServerTrustStore
 from app.plc.plcsim_adapter import PlcSimTags
 from app.plc.s7_adapter import S7Memory
 from app.sim.engine import SimEvent
@@ -98,12 +101,38 @@ def opcua_password(
     )
 
 
+def opcua_security(
+    cfg: OpcUaSettings, client_certs: ClientCertificateStore, trusted: ServerTrustStore
+) -> OpcUaSecurity | None:
+    """Seguridad del canal para ``cfg``; None con la política None (sin cifrar)."""
+    if cfg.security_policy == "None":
+        return None
+    try:
+        identity = client_certs.identity()
+    except CredentialStoreUnavailable as exc:
+        raise PlcManagerError(503, "credential_store_unavailable", str(exc)) from exc
+    except PkiError as exc:
+        raise PlcManagerError(422, "client_certificate_invalid", str(exc)) from exc
+    if identity is None:
+        raise PlcManagerError(
+            422,
+            "client_certificate_missing",
+            f"La política {cfg.security_policy} necesita un certificado de cliente: genéralo o "
+            "impórtalo en Conexión PLC → Seguridad OPC UA",
+        )
+    return OpcUaSecurity(cfg.security_policy, cfg.security_mode, identity, trusted.is_trusted)
+
+
 def _default_opcua(
-    cfg: OpcUaSettings, plc: PlcConfig, env: Mapping[str, str], credentials: CredentialStore
-) -> ReconnectingAdapter:
+    cfg: OpcUaSettings,
+    plc: PlcConfig,
+    env: Mapping[str, str],
+    credentials: CredentialStore,
+    security: OpcUaSecurity | None = None,
+) -> OpcUaNodes:
     return OpcUaNodes(
         cfg.url, username=cfg.username, password=opcua_password(cfg, env, credentials),
-        timeout_s=plc.timeout_s, reconnect_s=plc.reconnect_s,
+        timeout_s=plc.timeout_s, reconnect_s=plc.reconnect_s, security=security,
     )  # fmt: skip
 
 
@@ -124,22 +153,36 @@ class PlcManager:
         plcsim_factory: Callable[
             [PlcSimSettings, PlcConfig], ReconnectingAdapter
         ] = _default_plcsim,
+        explorer_factory: Callable[[OpcUaSettings, PlcConfig], OpcUaNodes] | None = None,
         env: Mapping[str, str] | None = None,
         credentials: CredentialStore | None = None,
+        data_dir: Path | None = None,
         check_libraries: bool = True,
     ) -> None:
         self._runner, self._mappings = runner, mappings
         self._plants, self._configs = plants, configs
         self._env = os.environ if env is None else env
         self.credentials: CredentialStore = credentials or MemoryCredentialStore()
+        # certificado de cliente (clave cifrada; su contraseña en el almacén) y servidores confiados
+        self.client_certs = ClientCertificateStore(data_dir, self.credentials)
+        self.trusted_servers = ServerTrustStore(data_dir)
         self._s7_factory = s7_factory
-        self._opcua_factory = opcua_factory or (
-            lambda c, p: _default_opcua(c, p, self._env, self.credentials)
-        )
+        self._opcua_factory = opcua_factory or self._build_opcua
         self._plcsim_factory = plcsim_factory
+        # sesión aparte, de solo lectura, para navegar el servidor y comprobar NodeIds; usa la
+        # misma configuración de seguridad que el enlace
+        self.opcua_explorer = OpcUaExplorer(configs, explorer_factory or self._build_opcua)
         self._check_libraries = check_libraries
         self.link: PlcLink | None = None
         self._connected_revision: int | None = None
+
+    def _build_opcua(self, cfg: OpcUaSettings, plc: PlcConfig) -> OpcUaNodes:
+        security = opcua_security(cfg, self.client_certs, self.trusted_servers)
+        return _default_opcua(cfg, plc, self._env, self.credentials, security)
+
+    def security_changed(self) -> None:
+        """Certificados cambiados: la sesión del explorador se reabre con los nuevos."""
+        self.opcua_explorer.close()
 
     # ------------------------------------------------------------------ conexión
     def connect(self) -> dict[str, str]:
@@ -224,6 +267,7 @@ class PlcManager:
 
     def shutdown(self) -> None:
         self.disconnect()
+        self.opcua_explorer.close()
 
     def set_write_enabled(self, enabled: bool) -> None:
         if self.link is None:

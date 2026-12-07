@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, describeError } from "../api";
 import { Filter, HeadField, Message, Modal } from "../components";
 import { PlcHelp } from "./PlcHelp";
-import type { PlcSettings, PlcStatus } from "../types";
+import { OpcUaSecurityPanel } from "./OpcUaSecurity";
+import type { OpcUaMode, OpcUaPolicy, PlcSettings, PlcStatus } from "../types";
 
 interface Form {
   useS7: boolean;
@@ -14,6 +15,8 @@ interface Form {
   url: string;
   username: string;
   passwordEnv: string; // compatibilidad: ya no se edita en pantalla, se conserva si existía
+  secPolicy: OpcUaPolicy;
+  secMode: OpcUaMode;
   useSim: boolean;
   instance: string;
   apiDll: string;
@@ -35,6 +38,8 @@ function toForm(c: PlcSettings): Form {
     url: c.opcua?.url ?? "",
     username: c.opcua?.username ?? "",
     passwordEnv: c.opcua?.password_env ?? "",
+    secPolicy: c.opcua?.security_policy ?? "None",
+    secMode: c.opcua?.security_mode ?? "None",
     useSim: c.plcsim !== null,
     instance: c.plcsim?.instance ?? "",
     apiDll: c.plcsim?.api_dll ?? "",
@@ -57,6 +62,8 @@ function toSettings(f: Form): PlcSettings {
           username: f.username.trim() || null,
           // solo se conserva una variable ITWIN_OPCUA_* (la contraseña va al almacén del sistema)
           password_env: /^ITWIN_OPCUA_[A-Z0-9_]+$/.test(f.passwordEnv.trim()) ? f.passwordEnv.trim() : null,
+          security_policy: f.secPolicy,
+          security_mode: f.secMode,
         }
       : null,
     plcsim: f.useSim ? { instance: f.instance.trim(), api_dll: f.apiDll.trim() || null } : null,
@@ -255,10 +262,6 @@ export function PlcPage() {
           </button>
         )}
         <span className="info">La escritura se veta sola al desconectar y nunca se guarda.</span>
-        <span className="sep" />
-        <button className="btn" title="Cómo configurar cada conexión" onClick={() => setHelp(true)}>
-          ⓘ Cómo configurar
-        </button>
       </div>
 
       {help && <PlcHelp onClose={() => setHelp(false)} />}
@@ -339,6 +342,14 @@ export function PlcPage() {
                       </p>
                     </>
                   )}
+                  <OpcUaSecurityPanel
+                    url={credUrl}
+                    policy={form.secPolicy}
+                    mode={form.secMode}
+                    hasUser={!!credUser}
+                    disabled={connected}
+                    onChange={(p, m) => setForm((f) => (f ? { ...f, secPolicy: p, secMode: m } : f))}
+                  />
                 </>
               )}
               <label className="hint check">
@@ -364,6 +375,9 @@ export function PlcPage() {
                 </select>
               </Filter>
               <div className="tab-actions" style={{ marginTop: 8 }}>
+                <button className="btn" title="Cómo configurar cada conexión" onClick={() => setHelp(true)}>
+                  ⓘ Cómo configurar
+                </button>
                 <button className="btn" disabled={busy || connected} onClick={() => void loadForm()}>Descartar</button>
                 <button className="btn primary" disabled={busy || connected} onClick={() => void save()}>Guardar</button>
               </div>

@@ -19,6 +19,10 @@ import type {
   SensorKindInfo,
   ForcingsView,
   VersionInfo,
+  OpcUaBrowseItem,
+  OpcUaNodeCheck,
+  OpcUaEndpoint,
+  CertificateInfo,
 } from "./types";
 import { loadSchemas } from "./schema";
 
@@ -107,6 +111,36 @@ export const api = {
     request<CredentialStatus>("PUT", "/plc/credentials/opcua", { url, username, password }),
   deleteOpcuaCredential: (url: string, username: string) =>
     request<CredentialStatus>("DELETE", `/plc/credentials/opcua?${new URLSearchParams({ url, username })}`),
+  opcuaBrowse: (nodeId?: string) =>
+    request<OpcUaBrowseItem[]>(
+      "GET",
+      `/plc/opcua/browse${nodeId ? `?${new URLSearchParams({ node_id: nodeId })}` : ""}`,
+    ),
+  opcuaCheck: () => request<OpcUaNodeCheck[]>("GET", "/plc/opcua/check"),
+  opcuaEndpoints: (url: string) =>
+    request<OpcUaEndpoint[]>("GET", `/plc/opcua/endpoints?${new URLSearchParams({ url })}`),
+  clientCertificate: () => request<CertificateInfo | null>("GET", "/plc/opcua/client-certificate"),
+  generateClientCertificate: (body: {
+    common_name?: string;
+    application_uri?: string;
+    hostnames?: string[];
+    days?: number;
+    key_size?: number;
+  }) => request<CertificateInfo>("POST", "/plc/opcua/client-certificate/generate", body),
+  importClientCertificate: (certificate: string, private_key: string, key_password?: string) =>
+    request<CertificateInfo>("PUT", "/plc/opcua/client-certificate", {
+      certificate,
+      private_key,
+      ...(key_password ? { key_password } : {}),
+    }),
+  deleteClientCertificate: () => request<{ deleted: boolean }>("DELETE", "/plc/opcua/client-certificate"),
+  clientCertificateUrl: (format: "der" | "pem") =>
+    `/api/v1/plc/opcua/client-certificate/download?format=${format}`,
+  trustedServers: () => request<CertificateInfo[]>("GET", "/plc/opcua/trusted"),
+  trustServer: (url: string, thumbprint_sha256: string) =>
+    request<CertificateInfo>("POST", "/plc/opcua/trusted", { url, thumbprint_sha256 }),
+  untrustServer: (thumbprint: string) =>
+    request<{ deleted: boolean }>("DELETE", `/plc/opcua/trusted/${encodeURIComponent(thumbprint)}`),
   plcWriteEnabled: (enabled: boolean) =>
     request<PlcStatus>("PUT", "/plc/write-enabled", { enabled }),
   sim: () => request<SimState>("GET", "/simulation"),

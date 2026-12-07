@@ -47,8 +47,8 @@ contraseña de OPC UA no está en ningún fichero del proyecto (ver «Contraseñ
   servidor arbitrario). Sin ninguna de las dos → `missing_credentials`.
 - Sin almacén del sistema (p. ej. Linux sin Secret Service) → `credential_store_unavailable` (503);
   `ITWIN_CREDENTIAL_STORE=memory` la guarda solo mientras la app está abierta.
-- La contraseña sigue viajando sin cifrar mientras no haya política de seguridad OPC UA
-  (pendiente: certificados).
+- Con la política `None` la contraseña viaja sin cifrar (la pantalla lo avisa). Para cifrar el
+  canal, elige una política con certificados: ver `docs/29-seguridad-opcua-certificados.md`.
 
 ## Enlace en hilo y pérdida de comunicación
 
@@ -148,13 +148,14 @@ Verificado automáticamente (suite completa, ruff y mypy limpios):
 - API y gestor con adaptadores simulados; y **de punta a punta con ambos servidores reales a la
   vez** (órdenes por S7comm, realimentación por OPC UA).
 
-**No verificado**: S7-1500 real, OpenPLC (S7comm u OPC UA), seguridad OPC UA con cifrado y
-certificados (hoy: sin cifrado, usuario/contraseña opcionales), suscripciones OPC UA (se sondea).
+**No verificado**: S7-1500 real, OpenPLC (S7comm u OPC UA), seguridad OPC UA con cifrado contra
+un servidor que no sea asyncua (verificada contra asyncua con Basic256Sha256, ver doc 29),
+suscripciones OPC UA (se sondea).
 
 ## Pendiente
 
 - **Prueba de laboratorio (pendiente):** probar contra el laboratorio Docker (OpenPLC Runtime v4,
   pasarela OPC UA con namespace `urn:industrial-twin:process`) y contra el S7-1500 real; ajustar
   tiempos con medidas. Requiere el `infra/` del laboratorio, que aún no está en este repositorio.
-- OPC UA con política de seguridad (certificados) y suscripciones en lugar de sondeo.
+- OPC UA con suscripciones en lugar de sondeo; autenticación de usuario por certificado X.509.
 - Aplicar un cambio de mapping sin reconectar (hoy: reconectar).

@@ -172,3 +172,20 @@ textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--line); b
 .unit-in { min-width: 0; }
 .sform .unit-in { flex: 1; }
 .sform .unit-in input { flex: 1 1 auto; min-width: 0; width: 0; }
+
+/* Explorador OPC UA */
+.err-text { color: #8f241f; }
+.tree-row td:first-child { white-space: nowrap; }
+.tree-tog { display: inline-block; width: 16px; text-align: center; cursor: pointer; color: #556; user-select: none; }
+.chip.ok { background: #dff3e6; color: #1f6b3a; }
+.chip.bad { background: #fbe0de; color: #8f241f; }
+.link-panel { padding: 10px; display: flex; flex-direction: column; gap: 8px; overflow: auto; }
+.link-panel .flt select, .link-panel .flt input { min-width: 260px; }
+
+/* Seguridad OPC UA (Conexión PLC) */
+.opc-sec { border-top: 1px dashed var(--tint-border); margin-top: 6px; padding-top: 2px; }
+.btn.link { background: none; border: none; padding: 0; text-transform: none; letter-spacing: 0; color: var(--blue); text-decoration: underline; cursor: pointer; min-width: 0; height: auto; }
+a.btn { text-decoration: none; display: inline-flex; align-items: center; }
+table.kv { border-collapse: collapse; font-size: 11px; margin: 4px 0 6px; width: 100%; }
+table.kv th { text-align: left; font-weight: 600; color: var(--label); padding: 2px 8px 2px 0; white-space: nowrap; vertical-align: top; width: 1%; }
+table.kv td { padding: 2px 0; word-break: break-all; }

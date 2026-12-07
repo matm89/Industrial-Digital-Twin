@@ -1,8 +1,10 @@
 """Configuración de la conexión con el PLC (persistida en ``plc.json``).
 
-No contiene secretos: la contraseña de OPC UA se indica por el *nombre* de una variable de
-entorno (``password_env``). Tampoco guarda si la escritura al PLC está habilitada: esa decisión
-es de cada sesión (``PUT /plc/write-enabled``) y siempre arranca vetada.
+No contiene secretos: la contraseña de OPC UA se guarda en el almacén de credenciales del sistema
+(o, por compatibilidad, en una variable ``ITWIN_OPCUA_*`` indicada por ``password_env``) y la clave
+privada del certificado de cliente, cifrada fuera de este fichero (``app.plc.pki``).
+Tampoco guarda si la escritura al PLC está habilitada: esa decisión es de cada sesión
+(``PUT /plc/write-enabled``) y siempre arranca vetada.
 """
 
 from typing import Literal
@@ -19,7 +21,21 @@ class S7Settings(BaseModel):
     port: int = Field(default=102, ge=1, le=65535)
 
 
+SecurityPolicyName = Literal[
+    "None",
+    "Basic128Rsa15",
+    "Basic256",
+    "Basic256Sha256",
+    "Aes128Sha256RsaOaep",
+    "Aes256Sha256RsaPss",
+]
+SecurityModeName = Literal["None", "Sign", "SignAndEncrypt"]
+
+
 class OpcUaSettings(BaseModel):
+    """Servidor OPC UA. Con política distinta de ``None`` se conecta con el certificado de cliente
+    de la app y solo a un servidor cuyo certificado esté confiado (``app.plc.pki``)."""
+
     model_config = ConfigDict(extra="forbid")
 
     url: str = Field(pattern=r"^opc\.tcp://\S+$", max_length=255)
@@ -29,11 +45,21 @@ class OpcUaSettings(BaseModel):
         pattern=r"^[A-Za-z_][A-Za-z0-9_]*$",
         description="Nombre de la variable de entorno que contiene la contraseña",
     )
+    security_policy: SecurityPolicyName = Field(
+        default="None", description="Política de seguridad del endpoint (None = sin cifrar)"
+    )
+    security_mode: SecurityModeName = Field(
+        default="None", description="Modo de seguridad de mensajes: None, Sign o SignAndEncrypt"
+    )
 
     @model_validator(mode="after")
     def _credentials(self) -> "OpcUaSettings":
         if self.password_env is not None and self.username is None:
             raise ValueError("password_env exige username")
+        if (self.security_policy == "None") != (self.security_mode == "None"):
+            raise ValueError(
+                "La política None va con el modo None; las demás, con Sign o SignAndEncrypt"
+            )
         return self
 
 

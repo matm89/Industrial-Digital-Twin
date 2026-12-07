@@ -13,7 +13,9 @@ Implementado en v0.7.0–v0.9.0 y descrito en `docs/19-mapping-y-puente-plc.md` 
     caducadas cuentan como pérdida (`stale_after_s`).
 -   Escritura con cuatro permisos (mapping, sesión, puente, adaptador), vetada en cada conexión.
 -   Sondeo de solo lectura: `python -m app.plc.probe`.
--   Pendiente: seguridad OPC UA con certificados y suscripciones; prueba contra OpenPLC y S7-1500.
+-   Seguridad OPC UA: política y modo elegibles entre los que anuncia el servidor, certificado de
+    cliente y servidores confiados (doc 29).
+-   Pendiente: suscripciones OPC UA; prueba contra OpenPLC y S7-1500.
 
 ## Objetivo
 

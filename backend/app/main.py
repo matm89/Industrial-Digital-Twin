@@ -43,6 +43,7 @@ def create_app() -> FastAPI:
         app.state.plant_store,
         app.state.plc_config_store,
         credentials=make_store(settings.credential_store),
+        data_dir=settings.data_dir,
     )
     # el lanzador del ejecutable fija on_idle para cerrarse al cerrar la última pestaña
     app.state.presence = ClientPresence(settings.close_grace_s)

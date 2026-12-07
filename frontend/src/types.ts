@@ -190,7 +190,13 @@ export interface SensorKindInfo {
 
 export interface PlcSettings {
   s7: { host: string; rack: number; slot: number; port: number } | null;
-  opcua: { url: string; username: string | null; password_env: string | null } | null;
+  opcua: {
+    url: string;
+    username: string | null;
+    password_env: string | null;
+    security_policy: OpcUaPolicy;
+    security_mode: OpcUaMode;
+  } | null;
   plcsim: { instance: string; api_dll: string | null } | null;
   timeout_s: number;
   reconnect_s: number;
@@ -278,4 +284,70 @@ export interface CredentialStatus {
   url: string;
   username: string;
   stored: boolean;
+}
+
+/** Hijo de un nodo del servidor OPC UA (explorador). */
+export interface OpcUaBrowseItem {
+  node_id: string;
+  stable_id: string;
+  browse_name: string;
+  display_name: string;
+  node_class: string;
+  data_type: string | null;
+  value: boolean | number | string | null;
+  has_children: boolean;
+}
+
+export type OpcUaCheckStatus = "ok" | "invalid_format" | "not_found" | "not_variable" | "type_mismatch";
+
+/** Comprobación del NodeId de una señal del mapping contra el servidor. */
+export interface OpcUaNodeCheck {
+  signal_id: string;
+  node_id: string;
+  plc_type: string;
+  enabled: boolean;
+  status: OpcUaCheckStatus;
+  message: string;
+  node_class: string | null;
+  data_type: string | null;
+  value: boolean | number | string | null;
+  compatible_plc_types: string[];
+}
+
+export type OpcUaPolicy =
+  | "None"
+  | "Basic128Rsa15"
+  | "Basic256"
+  | "Basic256Sha256"
+  | "Aes128Sha256RsaOaep"
+  | "Aes256Sha256RsaPss";
+export type OpcUaMode = "None" | "Sign" | "SignAndEncrypt";
+
+/** Datos públicos de un certificado X.509 (la clave privada nunca llega al navegador). */
+export interface CertificateInfo {
+  thumbprint_sha256: string;
+  thumbprint_sha1: string;
+  subject: string;
+  issuer: string;
+  self_signed: boolean;
+  not_before: string;
+  not_after: string;
+  expired: boolean;
+  application_uri: string | null;
+  hostnames: string[];
+  key_size: number | null;
+}
+
+/** Un endpoint que anuncia el servidor OPC UA. */
+export interface OpcUaEndpoint {
+  endpoint_url: string;
+  security_policy: OpcUaPolicy | null;
+  security_policy_uri: string;
+  security_mode: OpcUaMode;
+  security_level: number;
+  supported: boolean;
+  deprecated: boolean;
+  user_tokens: string[];
+  server_certificate: CertificateInfo | null;
+  trusted: boolean;
 }

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api, describeError } from "./api";
 import { Filter, Message, Modal } from "./components";
+import { NODEID_EXAMPLE, nodeIdProblem } from "./nodeid";
 import type { AnalogInputRaw, Scaling, Signal, SignalMapping, Transport } from "./types";
 
 const REAL_TYPES = ["REAL", "INT", "UINT", "WORD", "DINT", "UDINT", "DWORD", "BYTE"];
@@ -85,6 +86,8 @@ export function MappingEditor(props: {
     };
     if (transport === "opcua") {
       if (!node.trim()) return "Indica el NodeId";
+      const problem = nodeIdProblem(node);
+      if (problem) return problem;
       base.node_id = node.trim();
     } else if (transport === "plcsim") {
       if (!symbol.trim()) return "Indica la variable (DB.Miembro)";
@@ -187,7 +190,18 @@ export function MappingEditor(props: {
           {isBool && <Filter label="Bit (0–7)">{num(bit, setBit)}</Filter>}
         </>
       ) : transport === "opcua" ? (
-        <Filter label="NodeId">{num(node, setNode, "ns=3;s=DB.Variable")}</Filter>
+        <>
+          <Filter label="NodeId">{num(node, setNode, NODEID_EXAMPLE)}</Filter>
+          {node.trim() && nodeIdProblem(node) ? (
+            <p className="hint err-text">{nodeIdProblem(node)}</p>
+          ) : (
+            <p className="hint">
+              NodeId completo: <span className="mono">ns=&lt;índice&gt;;s=&lt;nombre&gt;</span>, p. ej.{" "}
+              <span className="mono">{NODEID_EXAMPLE}</span>. Puedes copiarlo de UaExpert o elegirlo en
+              Explorador OPC UA.
+            </p>
+          )}
+        </>
       ) : (
         <Filter label="Variable">{num(symbol, setSymbol, "DB_TwinToPLC.Tank01.Level")}</Filter>
       )}

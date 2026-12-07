@@ -1,12 +1,13 @@
 import { useState, type ReactNode } from "react";
 import { Modal, Tabs } from "../components";
 
-type Topic = "general" | "s7" | "opcua" | "plcsim" | "tiempos";
+type Topic = "general" | "s7" | "opcua" | "opcuasec" | "plcsim" | "tiempos";
 
 const TOPICS: { id: Topic; label: string }[] = [
   { id: "general", label: "Pasos" },
   { id: "s7", label: "S7comm" },
   { id: "opcua", label: "OPC UA" },
+  { id: "opcuasec", label: "OPC UA con certificados" },
   { id: "plcsim", label: "PLCSIM Advanced" },
   { id: "tiempos", label: "Tiempos y fallos" },
 ];
@@ -104,13 +105,55 @@ function OpcUa() {
         <li>Variables visibles: en el DB, marca «Accesible desde HMI/OPC UA» y, para las que el gemelo escribe, «Escribible desde HMI/OPC UA».</li>
         <li>Usuarios: en «Autenticación de usuarios», añade el usuario y la contraseña que pondrás aquí, o permite el acceso de invitado.</li>
         <li>
-          Política de seguridad: hoy el gemelo conecta <b>sin cifrado</b>; el servidor debe admitir
-          la política «None». Úsalo solo en redes de laboratorio.
+          Política de seguridad: con «None» todo viaja sin cifrar (también la contraseña). Para
+          cifrar con certificados, mira la pestaña <b>OPC UA con certificados</b>.
         </li>
       </ul>
       <p className="hint">
-        Para localizar NodeIds, abre el servidor con un cliente como UaExpert y copia el NodeId de
-        cada variable.
+        Para localizar NodeIds, usa la pestaña <b>Explorador OPC UA</b>: navega el servidor y enlaza cada
+        variable con su señal. También puedes copiarlos de un cliente como UaExpert; el NodeId debe ir
+        completo (<C>ns=3;s=...</C>), no solo el nombre de la variable.
+      </p>
+    </>
+  );
+}
+
+function OpcUaSec() {
+  return (
+    <>
+      <p>
+        Canal firmado o cifrado con certificados: nadie en la red puede leer la contraseña ni
+        suplantar al PLC. Se configura todo en <b>Conexión PLC → OPC UA → Seguridad OPC UA</b>.
+      </p>
+      <h4>En la app</h4>
+      <ol>
+        <li>Escribe la <b>URL</b> y pulsa <b>Consultar servidor</b>: aparecen las políticas y modos que ofrece y su certificado.</li>
+        <li>
+          Pulsa <b>Usar</b> en el endpoint que quieras. Recomendado: <C>Basic256Sha256</C>,{" "}
+          <C>Aes128_Sha256_RsaOaep</C> o <C>Aes256_Sha256_RsaPss</C> con <b>Firmar y cifrar</b>.
+          <C>Basic256</C> y <C>Basic128Rsa15</C> están obsoletas: solo para equipos antiguos.
+        </li>
+        <li>
+          <b>Certificado de cliente</b>: pulsa <b>Generar certificado…</b> (o <b>Importar…</b> si tu
+          empresa te da uno, con su clave privada). Después <b>Descargar .der</b>.
+        </li>
+        <li>
+          <b>Certificado del servidor</b>: pulsa <b>Ver y confiar…</b>, compara la huella con la del
+          servidor y, si coincide, <b>Confiar en este certificado</b>. Sin confiarlo no se conecta.
+        </li>
+        <li>Pulsa <b>Guardar</b> y <b>Conectar</b>. El Explorador OPC UA usa la misma seguridad.</li>
+      </ol>
+      <h4>En TIA Portal (S7-1500)</h4>
+      <ul>
+        <li>Propiedades de la CPU → OPC UA → Servidor → <b>Seguridad</b>: activa las políticas que vayas a usar (y quita «Sin seguridad» si no la necesitas).</li>
+        <li>En <b>Clientes de confianza</b>, importa el <C>.der</C> del gemelo (o, solo en pruebas, «Aceptar automáticamente certificados de cliente»). Compila y carga.</li>
+        <li>La huella del certificado del servidor está en esa misma pantalla (TIA muestra la SHA-1; la app enseña SHA-1 y SHA-256).</li>
+      </ul>
+      <p className="hint">
+        La clave privada se guarda cifrada en la carpeta de datos y su contraseña en el Administrador
+        de credenciales de Windows: la app nunca la muestra ni deja descargarla. Si regeneras el
+        certificado, vuelve a confiarlo en el servidor. Errores típicos en «Transportes»: «el servidor
+        no ofrece …» (elige otro endpoint) y «el certificado del servidor no está confiado».
       </p>
     </>
   );
@@ -179,6 +222,7 @@ export function PlcHelp({ onClose }: { onClose: () => void }) {
           {topic === "general" && <General />}
           {topic === "s7" && <S7 />}
           {topic === "opcua" && <OpcUa />}
+          {topic === "opcuasec" && <OpcUaSec />}
           {topic === "plcsim" && <PlcSim />}
           {topic === "tiempos" && <Tiempos />}
         </div>

@@ -5,6 +5,7 @@ from collections import Counter
 from app.domain.plant import Issue, ValidationReport
 from app.domain.signals import Signal
 from app.mapping.models import MappingSet, SignalMapping
+from app.mapping.nodeid import nodeid_problem
 
 # (área, db) → rangos de bytes ocupados, con el bit si es BOOL
 Span = tuple[int, int, int | None, str, str]  # (inicio, fin_exclusivo, bit, direction, signal_id)
@@ -81,6 +82,10 @@ def validate_mapping(mapping: MappingSet, signals: list[Signal]) -> ValidationRe
                 f"{m.signal_id}: un tipo entero ({m.plc_type}) exige scaling",
                 path,
             )
+        if m.transport == "opcua" and m.node_id is not None:
+            problem = nodeid_problem(m.node_id)
+            if problem is not None:
+                err("invalid_node_id", f"{m.signal_id}: {problem}", path)
         if m.access == "write_allowed" and m.direction == "plc_to_twin":
             warn("useless_write_access", f"{m.signal_id}: el gemelo no escribe esta señal", path)
         if not m.enabled:

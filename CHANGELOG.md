@@ -4,6 +4,48 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
+## [0.20.0] - 2026-12-07
+
+### Añadido
+- **OPC UA con certificados** (cierra SEC-005): en «Conexión PLC → OPC UA → Seguridad OPC UA» se
+  elige la **política** (`Basic256Sha256`, `Aes128_Sha256_RsaOaep`, `Aes256_Sha256_RsaPss`; y
+  `Basic256`/`Basic128Rsa15`, obsoletas) y el **modo** (Firmar / Firmar y cifrar). «Consultar
+  servidor» lista los endpoints que ofrece el servidor con su certificado y «Usar» los aplica.
+- **Certificado de cliente** desde la app: generar uno autofirmado (URI de aplicación y equipos
+  editables, RSA 2048–4096), importar certificado + clave (PEM o DER, clave cifrada o no) y
+  descargarlo en `.der`/`.pem` para confiarlo en el servidor. La clave privada se guarda cifrada en
+  la carpeta de datos con una contraseña aleatoria que vive en el Administrador de credenciales; la
+  API nunca la devuelve.
+- **Certificados de servidor confiados**: ver sujeto, validez y huellas SHA-256/SHA-1 y confiarlo;
+  con seguridad solo se conecta a un servidor confiado. El Explorador OPC UA usa la misma
+  configuración. API nueva bajo `/api/v1/plc/opcua/` (`endpoints`, `client-certificate`,
+  `trusted`). Ver `docs/29-seguridad-opcua-certificados.md`.
+- Guía «ⓘ Cómo configurar»: pestaña nueva «OPC UA con certificados» (app y TIA Portal). El botón
+  pasa al pie del formulario de configuración, junto a «Descartar» y «Guardar».
+
+### Cambiado
+- `plc.json`: `opcua.security_policy` y `opcua.security_mode` (por defecto `None`; los ficheros
+  anteriores cargan igual). Con política None y usuario, la pantalla avisa de que la contraseña
+  viaja sin cifrar.
+
+## [0.19.0] - 2026-12-07
+
+### Añadido
+- **Explorador OPC UA** (pestaña nueva): navega el servidor OPC UA configurado en «Conexión PLC»
+  (solo lectura, con sesión propia: no hace falta estar conectado ni tener el mapping sin
+  errores), muestra clase, tipo y valor de cada variable y permite **enlazar a mano** un nodo con
+  una señal (NodeId `ns=` o `nsu=`; el tipo de PLC se propone según el tipo del nodo y se conserva
+  el resto del mapping). «Comprobar mapping» revisa cada NodeId del mapping contra el servidor:
+  formato, que exista, que sea variable y que su tipo encaje. API: `GET /api/v1/plc/opcua/browse`
+  y `GET /api/v1/plc/opcua/check`. Ver `docs/28-explorador-opcua.md`.
+
+### Corregido
+- Un NodeId sin espacio de nombres ni tipo (p. ej. `03_XV_101_open` en lugar de
+  `ns=3;s=03_XV_101_open`) dejaba todo el transporte OPC UA «sin enlace» con
+  `Error parsing string ...`. Ahora el mapping no se puede guardar con un NodeId mal formado
+  (error `invalid_node_id` con el formato correcto como ejemplo), la pantalla de mapping avisa
+  mientras se escribe y, si llega uno al enlace, solo falla esa señal.
+
 ## [0.18.0] - 2026-12-07
 
 ### Añadido
