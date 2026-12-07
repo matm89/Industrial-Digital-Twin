@@ -415,7 +415,7 @@ export type ImportAction = "template" | "analog_input" | "ignore";
 
 export interface ImportRule {
   code: string;
-  match: "exact" | "prefix";
+  match: "exact" | "prefix" | "contains";
   action: ImportAction;
   template_id: string | null;
   analog_kind: string | null;

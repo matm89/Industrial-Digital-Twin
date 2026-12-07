@@ -201,3 +201,7 @@ table.kv td { padding: 2px 0; word-break: break-all; }
 .import-grid input:not([type]), .import-grid select { width: 100%; box-sizing: border-box; font-size: 11px; }
 .import-grid input.rule-code { width: 70px; }
 .chip-btn { border: 0; cursor: pointer; margin: 0 4px 2px 0; }
+
+/* página con subpestañas (Mapping PLC: Señales, Explorador OPC UA, Explorador S7) */
+.page-stack { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.page-stack > .tabs { border-bottom: 1px solid var(--tint-border); }

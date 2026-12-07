@@ -2,9 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { EquipmentPage } from "./pages/Equipment";
 import { MappingPage } from "./pages/Mapping";
-import { OpcUaExplorerPage } from "./pages/OpcUaExplorer";
 import { PlcPage } from "./pages/Plc";
-import { S7ExplorerPage } from "./pages/S7Explorer";
 import { SimulationPage } from "./pages/Simulation";
 import type { VersionInfo } from "./types";
 
@@ -13,14 +11,21 @@ const FE_VERSION = __APP_VERSION__;
 const ROUTES = [
   { id: "equipos", label: "Equipos", page: <EquipmentPage /> },
   { id: "mapping", label: "Mapping PLC", page: <MappingPage /> },
-  { id: "opcua", label: "Explorador OPC UA", page: <OpcUaExplorerPage /> },
-  { id: "s7", label: "Explorador S7", page: <S7ExplorerPage /> },
   { id: "plc", label: "Conexión PLC", page: <PlcPage /> },
   { id: "simulacion", label: "Simulación", page: <SimulationPage /> },
 ] as const;
 
+// Los exploradores OPC UA y S7 viven dentro de Mapping PLC (#/mapping/opcua, #/mapping/s7);
+// los enlaces antiguos #/opcua y #/s7 siguen funcionando.
+const LEGACY: Record<string, string> = { opcua: "mapping/opcua", s7: "mapping/s7" };
+
 function currentRoute(): string {
-  const id = window.location.hash.replace(/^#\/?/, "");
+  const path = window.location.hash.replace(/^#\/?/, "");
+  if (LEGACY[path]) {
+    window.location.replace(`#/${LEGACY[path]}`);
+    return "mapping";
+  }
+  const id = path.split("/")[0];
   return ROUTES.some((r) => r.id === id) ? id : "equipos";
 }
 

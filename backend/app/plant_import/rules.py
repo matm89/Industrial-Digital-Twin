@@ -18,7 +18,7 @@ from app.domain.components import ID_PATTERN
 from app.domain.sensors import KIND_INFO
 
 Action = Literal["template", "analog_input", "ignore"]
-MatchMode = Literal["exact", "prefix"]
+MatchMode = Literal["exact", "prefix", "contains"]
 MAX_RULES = 300
 _ID_RE = re.compile(ID_PATTERN)
 _CODE_RE = re.compile(r"[A-Za-z]+")
@@ -28,11 +28,15 @@ class ImportRule(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     code: str = Field(
-        pattern=r"^[A-Za-z]{1,10}$", description="Código de letras del tag (XV, HPS, FCV…)"
+        pattern=r"^[A-Za-z0-9_-]{1,20}$",
+        description="Código de letras del tag (XV, HPS, FCV…) o texto que contiene (contains)",
     )
     match: MatchMode = Field(
         default="exact",
-        description="exact: código idéntico; prefix: empieza por él (gana el más largo)",
+        description=(
+            "exact: código idéntico; prefix: el código empieza por él; contains: el tag lo "
+            "contiene en cualquier parte (en prefix y contains gana el más largo)"
+        ),
     )
     action: Action = "template"
     template_id: str | None = Field(default=None, description="Plantilla si action=template")
@@ -45,6 +49,10 @@ class ImportRule(BaseModel):
     @model_validator(mode="after")
     def _check(self) -> "ImportRule":
         self.code = self.code.upper()
+        if self.match != "contains" and not re.fullmatch(r"[A-Z]{1,10}", self.code):
+            raise ValueError(
+                f"{self.code}: en «exacto» y «empieza por» el código son solo letras (1 a 10)"
+            )
         if self.action == "template":
             if not self.template_id:
                 raise ValueError(f"{self.code}: falta la plantilla")
@@ -114,7 +122,8 @@ def classify(tag: str, rules: list[ImportRule]) -> tuple[str | None, ImportRule 
 
     Se prueba cada grupo de letras del tag en orden: primero las reglas exactas y luego las de
     prefijo (gana el prefijo más largo). Así ``U100-XV-101`` es una XV aunque empiece por ``U``.
-    Sin regla, el código es el primer grupo de letras (para proponer una regla nueva).
+    Si ningún grupo tiene regla, se prueban las reglas «contiene» sobre el tag entero (gana el
+    texto más largo). Sin regla, el código es el primer grupo de letras (para proponer una regla).
     """
     codes = tag_codes(tag)
     exact = {r.code: r for r in rules if r.match == "exact"}
@@ -125,6 +134,11 @@ def classify(tag: str, rules: list[ImportRule]) -> tuple[str | None, ImportRule 
         for r in prefix:
             if code.startswith(r.code):
                 return code, r
+    upper = tag.upper()
+    contains = sorted((r for r in rules if r.match == "contains"), key=lambda r: -len(r.code))
+    for r in contains:
+        if r.code in upper:
+            return (codes[0] if codes else None), r
     return (codes[0] if codes else None), None
 
 

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, describeError } from "../api";
-import { Empty, Filter, HeadField, Message, SearchIcon, StateIcon } from "../components";
+import { Empty, Filter, HeadField, Message, SearchIcon, StateIcon, Tabs } from "../components";
 import { MappingEditor } from "../MappingEditor";
+import { OpcUaExplorerPage } from "./OpcUaExplorer";
+import { S7ExplorerPage } from "./S7Explorer";
 import type { Issue, MappingView, Signal, SignalMapping } from "../types";
 
 const WIDTH: Record<string, string> = {
@@ -20,7 +22,46 @@ function address(m: SignalMapping): string {
   return m.plc_type === "BOOL" ? `M${m.byte_offset}${bit}` : `M${w}${m.byte_offset}`;
 }
 
+type View = "signals" | "opcua" | "s7";
+
+const VIEWS: { id: View; label: string }[] = [
+  { id: "signals", label: "Señales" },
+  { id: "opcua", label: "Explorador OPC UA" },
+  { id: "s7", label: "Explorador S7" },
+];
+
+function viewFromHash(): View {
+  const sub = window.location.hash.replace(/^#\/?/, "").split("/")[1];
+  return VIEWS.some((v) => v.id === sub) ? (sub as View) : "signals";
+}
+
+/** Mapping PLC: tabla de señales y, en subpestañas, los exploradores OPC UA y S7 que lo rellenan. */
 export function MappingPage() {
+  const [view, setView] = useState<View>(viewFromHash());
+
+  useEffect(() => {
+    const onHash = () => setView(viewFromHash());
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
+  return (
+    <div className="page-stack">
+      <Tabs
+        tabs={VIEWS}
+        active={view}
+        onChange={(v) => {
+          window.location.hash = v === "signals" ? "#/mapping" : `#/mapping/${v}`;
+        }}
+      />
+      {view === "signals" && <SignalsView />}
+      {view === "opcua" && <OpcUaExplorerPage />}
+      {view === "s7" && <S7ExplorerPage />}
+    </div>
+  );
+}
+
+function SignalsView() {
   const [view, setView] = useState<MappingView | null>(null);
   const [signals, setSignals] = useState<Signal[]>([]);
   const [issues, setIssues] = useState<Issue[]>([]);

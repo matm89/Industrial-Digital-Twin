@@ -62,6 +62,23 @@ def test_classify_exact_before_prefix_and_longest_prefix() -> None:
     assert classify("ZZ-1", rules) == ("ZZ", None)
 
 
+def test_classify_contains_after_exact_and_prefix() -> None:
+    rules = [
+        ImportRule(code="XV", template_id="valve_on_off"),
+        ImportRule(code="H2", match="contains", template_id="gas_tank"),
+        ImportRule(code="-H2-T", match="contains", template_id="water_tank"),
+    ]
+    # un grupo con regla exacta manda sobre «contiene»
+    assert classify("H2-XV-1", rules)[1] == rules[0]
+    # sin regla por grupos, gana el «contiene» más largo
+    assert classify("03-H2-T01", rules)[1] == rules[2]
+    assert classify("ALM-H2-01", rules) == ("ALM", rules[1])
+    assert classify("N2-01", rules)[1] is None
+    assert ImportRule(code="-h2-", match="contains", template_id="x").code == "-H2-"
+    with pytest.raises(ValueError, match="solo letras"):
+        ImportRule(code="H2", template_id="gas_tank")
+
+
 def test_rule_validation() -> None:
     with pytest.raises(ValueError, match="falta la plantilla"):
         ImportRule(code="XV")

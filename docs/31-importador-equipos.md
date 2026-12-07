@@ -11,6 +11,9 @@ editables por el usuario.
 - El tag (`03-XV-101`, `XV101`, `U1-XV-102`, `HPS-01`) se divide en grupos de letras. Para cada
   grupo, en orden, se busca primero una regla **exacta** y luego una de **prefijo** (gana la más
   larga). El primer grupo con regla decide, así un área con letras delante (`U1-`) no estorba.
+- Si ningún grupo tiene regla exacta o de prefijo, se prueban las reglas **contiene** sobre el tag
+  entero en mayúsculas (gana el texto más largo). Su texto admite letras, números, `-` y `_`
+  (hasta 20), p. ej. `H2` o `-HP-`; las exactas y de prefijo son solo letras (hasta 10).
 - Destino: una **plantilla** (integrada o propia, con parámetros fijos como el fluido o el gas),
   una **entrada analógica de planta** (PT, TT…) o **no importar**.
 - Se guardan en `<data_dir>/import_rules.json` (`schema_version: 1`). Sin fichero se usan las de

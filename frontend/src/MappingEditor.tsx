@@ -198,7 +198,7 @@ export function MappingEditor(props: {
             <p className="hint">
               NodeId completo: <span className="mono">ns=&lt;índice&gt;;s=&lt;nombre&gt;</span>, p. ej.{" "}
               <span className="mono">{NODEID_EXAMPLE}</span>. Puedes copiarlo de UaExpert o elegirlo en
-              Explorador OPC UA.
+              Mapping PLC → Explorador OPC UA.
             </p>
           )}
         </>

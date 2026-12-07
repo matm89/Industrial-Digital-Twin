@@ -69,7 +69,7 @@ function S7() {
         <li>Los offsets del mapping deben coincidir con la columna «Offset» del DB tras compilar.</li>
       </ul>
       <p>
-        Para no escribir offsets a mano, importa las variables de TIA Portal en la pestaña <b>Explorador S7</b> y enlaza
+        Para no escribir offsets a mano, importa las variables de TIA Portal en <b>Mapping PLC → Explorador S7</b> y enlaza
         cada una con su señal (ver «Explorador S7» en esta ayuda).
       </p>
       <p className="hint">
@@ -161,7 +161,7 @@ function OpcUa() {
         </li>
       </ul>
       <p className="hint">
-        Para localizar NodeIds, usa la pestaña <b>Explorador OPC UA</b>: navega el servidor y enlaza cada
+        Para localizar NodeIds, usa <b>Mapping PLC → Explorador OPC UA</b>: navega el servidor y enlaza cada
         variable con su señal. También puedes copiarlos de un cliente como UaExpert; el NodeId debe ir
         completo (<C>ns=3;s=...</C>), no solo el nombre de la variable.
       </p>

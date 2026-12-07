@@ -4,6 +4,19 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
+## [0.22.1] - 2026-12-07
+
+### Añadido
+- **Importar equipos: coincidencia «Contiene»** en las reglas tag → equipo: la regla se aplica
+  si el tag contiene el texto en cualquier parte (letras, números, `-`, `_`; p. ej. `H2`, `-HP-`).
+  Se prueba después de las exactas y de «empieza por»; gana el texto más largo. Doc 31.
+
+### Cambiado
+- **Explorador OPC UA y Explorador S7 pasan a ser subpestañas de Mapping PLC** (Señales ·
+  Explorador OPC UA · Explorador S7), ya que los dos sirven para rellenar el mapping. La barra
+  superior queda en Equipos · Mapping PLC · Conexión PLC · Simulación. Los enlaces antiguos
+  (`#/opcua`, `#/s7`) siguen funcionando y la ayuda indica la nueva ubicación.
+
 ## [0.22.0] - 2026-12-07
 
 ### Añadido

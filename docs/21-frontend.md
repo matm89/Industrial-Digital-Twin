@@ -21,6 +21,10 @@
 
 Sondeo cada 0,5 s (`GET /simulation` y `/signals`); WebSocket queda para más adelante.
 
+Desde 0.22.1, **Mapping PLC** tiene subpestañas: Señales (la tabla anterior), Explorador OPC UA
+(doc 28) y Explorador S7 (doc 30), con rutas `#/mapping`, `#/mapping/opcua` y `#/mapping/s7`. Los
+enlaces antiguos `#/opcua` y `#/s7` redirigen a su subpestaña. Equipos tiene «Importar…» (doc 31).
+
 ## Empaquetado como aplicación de escritorio (0.12.0)
 
 Hecho con **PyInstaller** (backend + `frontend/dist` en un único ejecutable) y el navegador del

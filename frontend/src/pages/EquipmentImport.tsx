@@ -418,7 +418,9 @@ export function EquipmentImportDialog(props: { onClose: () => void; onDone: () =
             <>
               <p className="hint">
                 Cada regla asocia el código de letras del tag (XV en <code>03-XV-101</code>) con un tipo de equipo de la app.
-                «Empieza por» sirve para familias (F → FV, FCV…); una regla exacta tiene prioridad y, entre prefijos, gana el más largo.
+                «Empieza por» sirve para familias (F → FV, FCV…). «Contiene» busca el texto en cualquier parte del tag (letras, números,
+                «-» o «_», p. ej. <code>H2</code> o <code>-HP-</code>). Orden: exacto, luego empieza por y, si ningún grupo de letras
+                tiene regla, contiene; en «empieza por» y «contiene» gana el texto más largo.
               </p>
               <div className="grid-wrap import-grid">
                 <table className="grid">
@@ -436,12 +438,26 @@ export function EquipmentImportDialog(props: { onClose: () => void; onDone: () =
                     {rules.map((r, i) => (
                       <tr key={i}>
                         <td>
-                          <input className="mono rule-code" value={r.code} maxLength={10} onChange={(e) => setRule(i, { code: e.target.value.toUpperCase().replace(/[^A-Z]/g, "") })} />
+                          <input
+                            className="mono rule-code"
+                            value={r.code}
+                            maxLength={r.match === "contains" ? 20 : 10}
+                            onChange={(e) => setRule(i, { code: e.target.value.toUpperCase().replace(r.match === "contains" ? /[^A-Z0-9_-]/g : /[^A-Z]/g, "") })}
+                          />
                         </td>
                         <td>
-                          <select value={r.match} onChange={(e) => setRule(i, { match: e.target.value as ImportRule["match"] })}>
+                          <select
+                            value={r.match}
+                            onChange={(e) => {
+                              const match = e.target.value as ImportRule["match"];
+                              // «exacto» y «empieza por» comparan grupos de letras: se quitan números y guiones
+                              const code = match === "contains" ? r.code : r.code.replace(/[^A-Z]/g, "").slice(0, 10);
+                              setRule(i, { match, code });
+                            }}
+                          >
                             <option value="exact">Exacto</option>
                             <option value="prefix">Empieza por</option>
+                            <option value="contains">Contiene</option>
                           </select>
                         </td>
                         <td>
@@ -509,7 +525,7 @@ function ImportHelp() {
       </ul>
       <h4>Pasos</h4>
       <ol>
-        <li>En <b>Reglas tag → equipo</b>, revisa qué tipo de equipo corresponde a cada código (XV → válvula on/off, HPS → depósito de gas…) y el fluido o gas fijo. Guarda.</li>
+        <li>En <b>Reglas tag → equipo</b>, revisa qué tipo de equipo corresponde a cada código (XV → válvula on/off, HPS → depósito de gas…) y el fluido o gas fijo. La coincidencia puede ser <b>exacta</b>, <b>empieza por</b> o <b>contiene</b> (el texto en cualquier parte del tag; se usa si ninguna exacta o «empieza por» encaja). Guarda.</li>
         <li>En <b>Importar</b>, elige el fichero o pega el texto y pulsa <b>Vista previa</b>.</li>
         <li>Revisa la tabla: puedes cambiar el nombre o el tipo de cada fila y desmarcar las que no quieras. Los códigos sin regla aparecen arriba; pulsa uno para crear su regla.</li>
         <li>Pulsa <b>Crear N equipos</b>. Se crean todos o ninguno, sin tocar los existentes.</li>
