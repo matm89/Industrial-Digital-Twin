@@ -211,6 +211,8 @@ def test_connect_read_write_policy_and_disconnect(client: TestClient) -> None:
     wait_cycles(client)
     client.post("/api/v1/simulation/step", json={"dt_s": 1.0})
     assert client.get("/api/v1/simulation/snapshot").json()["speed"]["m1"] == 1.0  # lo manda el PLC
+    stats = client.get("/api/v1/simulation").json()["stats"]
+    assert stats["plc_commands"] == {"m1.run_cmd": True}  # la pestaña Simulación lo muestra
     wait_cycles(client, client.get(P).json()["link"]["cycles"] + 2)
     assert nodes.values[RUN_FB] is False  # escritura vetada por defecto
 

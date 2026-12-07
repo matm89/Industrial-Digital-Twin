@@ -144,6 +144,8 @@ export interface SimState {
     realtime_factor: number | null;
     last_error: string | null;
     plc_comm_lost?: string[];
+    /** Órdenes leídas del PLC en el último paso (mandan sobre la entrada manual). */
+    plc_commands?: Record<string, boolean | number>;
   };
 }
 

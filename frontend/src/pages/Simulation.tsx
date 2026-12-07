@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, describeError } from "../api";
 import { Empty, Message } from "../components";
 import { ForcingsPanel } from "./Forcings";
-import type { Signal, SimEvent, SimSignals, SimState } from "../types";
+import type { PlcStatus, Signal, SimEvent, SimSignals, SimState } from "../types";
 import { UnitInput } from "../UnitInput";
 import { quantityOfSI } from "../units";
 
@@ -22,6 +22,7 @@ function fmt(v: number | boolean | null | undefined): string {
 
 export function SimulationPage() {
   const [state, setState] = useState<SimState | null>(null);
+  const [plc, setPlc] = useState<PlcStatus | null>(null);
   const [data, setData] = useState<SimSignals | null>(null);
   const [events, setEvents] = useState<SimEvent[]>([]);
   const [commands, setCommands] = useState<Signal[]>([]);
@@ -35,9 +36,10 @@ export function SimulationPage() {
 
   const poll = useCallback(async () => {
     try {
-      const s = await api.sim();
+      const [s, p] = await Promise.all([api.sim(), api.plc().catch(() => null)]);
       if (!alive.current) return;
       setState(s);
+      setPlc(p);
       if (s.stats.steps > 0) {
         const [d, e] = await Promise.all([api.simSignals(), api.simEvents()]);
         if (alive.current) {
@@ -104,6 +106,7 @@ export function SimulationPage() {
   const canResume = status === "paused";
   const loaded = status !== "unloaded";
   const q = filter.toLowerCase();
+  const fromPlc = state?.stats.plc_commands ?? {};
 
   return (
     <div className="page">
@@ -146,15 +149,34 @@ export function SimulationPage() {
         <div className="cols">
           <div className="card">
             <h4>Órdenes (PLC → gemelo) · entrada manual</h4>
+            {!plc?.connected && (
+              <p className="hint" style={{ margin: "6px 10px" }}>
+                Sin conexión con el PLC: las órdenes solo se dan a mano aquí. Conecta en Conexión PLC.
+              </p>
+            )}
+            {plc?.connected && status !== "running" && (
+              <Message kind="warnmsg">
+                Conectado al PLC, pero el gemelo solo lee sus órdenes al calcular un paso: pulsa «Iniciar» (o «Paso»).
+              </Message>
+            )}
+            {plc?.connected && plc.mapping_changed && (
+              <Message kind="warnmsg">
+                Cambiaste el mapping con la conexión abierta: el enlace sigue con el anterior hasta que desconectes y
+                vuelvas a conectar en Conexión PLC.
+              </Message>
+            )}
             <div className="grid-wrap">
               <table className="grid">
-                <thead><tr><th className="num" /><th>Señal</th><th>Tipo</th><th>Valor</th></tr></thead>
+                <thead><tr><th className="num" /><th>Señal</th><th>Tipo</th><th>Del PLC</th><th>Manual</th></tr></thead>
                 <tbody>
                   {commands.map((s, i) => (
                     <tr key={s.id}>
                       <td className="num">{i + 1}</td>
                       <td className="mono">{s.id}</td>
                       <td className="c">{s.data_type === "bool" ? "BOOL" : "REAL"}{s.unit ? ` (${s.unit})` : ""}</td>
+                      <td className="c mono" title={s.id in fromPlc ? "Valor leído del PLC: manda sobre la entrada manual" : "No se lee del PLC (sin mapping activo o sin conexión)"}>
+                        {s.id in fromPlc ? <span className="chip cmd">{fmt(fromPlc[s.id])}</span> : "—"}
+                      </td>
                       <td className="c">
                         {s.data_type === "bool" ? (
                           <button

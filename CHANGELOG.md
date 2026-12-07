@@ -4,6 +4,17 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
+## [0.20.2] - 2026-12-07
+
+### Añadido
+- **Simulación muestra las órdenes que llegan del PLC**: columna «Del PLC» en «Órdenes (PLC →
+  gemelo)» con el valor leído en el último paso (manda sobre la entrada manual). Antes solo se
+  veía lo pulsado a mano, así que un cambio hecho en el PLC/servidor OPC UA no se notaba en la
+  tabla. La API lo da en `GET /api/v1/simulation` → `stats.plc_commands`.
+- Avisos en esa tarjeta: sin conexión con el PLC; conectado pero con la simulación parada (las
+  órdenes solo se leen al calcular un paso: hay que pulsar «Iniciar»); y mapping cambiado con la
+  conexión abierta (hay que reconectar).
+
 ## [0.20.1] - 2026-12-07
 
 ### Corregido

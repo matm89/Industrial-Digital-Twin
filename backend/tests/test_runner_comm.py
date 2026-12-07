@@ -118,3 +118,20 @@ def test_detaching_during_a_safe_state_loss_restores_the_supply() -> None:
     runner.set_inputs({"m1.run_cmd": True})
     runner.step(1.0)
     assert runner.engine.get_state().speed["m1"] > 0.0
+
+
+def test_plc_commands_are_reported_each_step() -> None:
+    runner, _ = make()
+    port = ScriptedPort()
+    runner.attach_bridge(port)
+    assert runner.stats.plc_commands == {}
+    runner.step(1.0)
+    assert runner.stats.plc_commands == {"m1.run_cmd": True}
+    port.values = {"m1.run_cmd": False}
+    runner.step(1.0)
+    assert runner.stats.plc_commands == {"m1.run_cmd": False}
+    port.lost = {"opcua"}
+    runner.step(1.0)
+    assert runner.stats.plc_commands == {"m1.run_cmd": False}  # la última leída
+    runner.attach_bridge(None)
+    assert runner.stats.plc_commands == {}

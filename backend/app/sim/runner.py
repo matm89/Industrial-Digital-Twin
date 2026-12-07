@@ -58,6 +58,8 @@ class RunnerStats:
     last_error: str | None = None
     plc_issues: list[BridgeIssue] = field(default_factory=list)
     plc_comm_lost: list[str] = field(default_factory=list)  # transportes sin comunicación
+    # órdenes leídas del PLC en el último paso (las que mandan sobre la entrada manual)
+    plc_commands: dict[str, bool | float] = field(default_factory=dict)
 
 
 class SimulationRunner:
@@ -100,6 +102,7 @@ class SimulationRunner:
         self._bridge = bridge
         self._comm_lost = set()
         self.stats.plc_comm_lost = []
+        self.stats.plc_commands = {}
 
     def load(self, plant: Plant) -> None:
         if self.is_running_loop:
@@ -179,6 +182,8 @@ class SimulationRunner:
         if self._bridge is not None:
             read = self._bridge.read_commands()
             inputs.update(read.values)  # el PLC manda sobre lo manual en lo mapeado
+            # sin comunicación se muestran las últimas leídas (como las mantiene la política hold)
+            self.stats.plc_commands = {**self.stats.plc_commands, **read.values}
             self.stats.plc_issues = list(read.issues)
             self._track_comm(read.comm_lost)
         try:
