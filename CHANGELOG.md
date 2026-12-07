@@ -11,7 +11,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
   PLC/servidor la rechaza. Antes un rechazo del servidor (nodo de solo lectura, tipo distinto…)
   no se veía en ningún sitio. API: `GET /api/v1/simulation` → `stats.plc_writes`.
 
-## [0.20.3] - 2026-12-07
+## [0.20.4] - 2026-12-07
 
 ### Añadido
 - **Simulación muestra las órdenes que llegan del PLC**: columna «Del PLC» en «Órdenes (PLC →
