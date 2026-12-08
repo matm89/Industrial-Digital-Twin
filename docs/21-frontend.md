@@ -111,3 +111,17 @@ de línea (abierta, cortocircuito, intermitente) y forzar la condición de un se
 línea. Las filas alteradas respecto a lo guardado se resaltan y se cuentan; «Quitar todos» y
 «Reiniciar» los descartan. Un sensor ya forzado en la planta guardada se muestra como forzado pero
 no cuenta como alteración. API en `app/api/forcings.py`.
+
+## Guías «Cómo configurar» (0.22.2)
+
+Cada pestaña tiene un botón **ⓘ Cómo configurar** que abre una guía por apartados para usuarios
+nuevos: Equipos y Simulación en el título de la ficha; Mapping PLC a la derecha de sus subpestañas
+(abre por el apartado de la subpestaña activa); Conexión PLC junto a Guardar. Todas comparten el
+apartado «Primeros pasos» (Equipos → Mapping PLC → Conexión PLC → Simulación).
+
+- `src/help.tsx`: `HelpDialog`, `HelpButton` y `FirstSteps` (componentes genéricos).
+- `src/pages/Guides.tsx`: textos de Equipos, Mapping PLC y Simulación.
+- `src/pages/PlcHelp.tsx`: textos de Conexión PLC (reutiliza el del Explorador S7 en Mapping).
+
+Las guías son solo texto: no calculan ni llaman a la API. Al cambiar la interfaz, actualizar su
+apartado.

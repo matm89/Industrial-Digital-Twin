@@ -3,6 +3,8 @@ import { api, describeError } from "../api";
 import { AnalogInputDetail, type AnalogTab } from "../AnalogInputDetail";
 import { ParamsEditor } from "../ParamsEditor";
 import { SensorDialog } from "../SensorDialog";
+import { HelpButton } from "../help";
+import { EQUIPMENT_GUIDE } from "./Guides";
 import { EquipmentImportDialog } from "./EquipmentImport";
 import { fieldsOf, loadSchemas, schemaByKind, type Schemas } from "../schema";
 import { UnitInput } from "../UnitInput";
@@ -184,16 +186,19 @@ export function EquipmentPage() {
               ))}
             </tbody>
           </table>
-          {plant && rows.length === 0 && <Empty>Sin equipos. Usa «+» para añadir uno.</Empty>}
+          {plant && rows.length === 0 && <Empty>Sin equipos. Usa «+» para añadir uno o «ⓘ Cómo configurar» para ver los pasos.</Empty>}
         </div>
       </aside>
 
       <section className="main">
         <div className="detail-title">
           {currentAi ? AI_LABEL : "Equipo"}
-          {(current || currentAi) && (
-            <button className="btn danger" onClick={() => setDeleting(true)}>Eliminar</button>
-          )}
+          <span className="title-actions">
+            <HelpButton title="Cómo configurar los equipos" topics={EQUIPMENT_GUIDE} initial="pasos" />
+            {(current || currentAi) && (
+              <button className="btn danger" onClick={() => setDeleting(true)}>Eliminar</button>
+            )}
+          </span>
         </div>
         {error && <Message kind="err">{error}</Message>}
         {currentAi && plant ? (

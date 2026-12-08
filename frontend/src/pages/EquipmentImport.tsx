@@ -500,7 +500,7 @@ export function EquipmentImportDialog(props: { onClose: () => void; onDone: () =
   );
 }
 
-function ImportHelp() {
+export function ImportHelp() {
   return (
     <>
       <h4>Qué se puede importar</h4>

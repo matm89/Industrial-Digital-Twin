@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, describeError } from "../api";
 import { Empty, Message } from "../components";
+import { HelpButton } from "../help";
 import { ForcingsPanel } from "./Forcings";
+import { SIMULATION_GUIDE } from "./Guides";
 import type { PlcStatus, Signal, SimEvent, SimSignals, SimState } from "../types";
 import { UnitInput } from "../UnitInput";
 import { quantityOfSI } from "../units";
@@ -125,7 +127,8 @@ export function SimulationPage() {
       <section className="main">
         <div className="detail-title">
           Simulación
-          <span>
+          <span className="title-actions">
+            <HelpButton title="Cómo usar la simulación" topics={SIMULATION_GUIDE} initial="control" />
             <span className={`chip ${status}`}>{STATUS[status]}</span>{" "}
             <span className="mono">t = {fmt(state?.time_s)} s</span>
           </span>

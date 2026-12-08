@@ -1,19 +1,4 @@
-import { useState, type ReactNode } from "react";
-import { Modal, Tabs } from "../components";
-
-type Topic = "general" | "s7" | "s7explorer" | "opcua" | "opcuasec" | "plcsim" | "tiempos";
-
-const TOPICS: { id: Topic; label: string }[] = [
-  { id: "general", label: "Pasos" },
-  { id: "s7", label: "S7comm" },
-  { id: "s7explorer", label: "Explorador S7" },
-  { id: "opcua", label: "OPC UA" },
-  { id: "opcuasec", label: "OPC UA con certificados" },
-  { id: "plcsim", label: "PLCSIM Advanced" },
-  { id: "tiempos", label: "Tiempos y fallos" },
-];
-
-const C = ({ children }: { children: ReactNode }) => <code>{children}</code>;
+import { C, FirstSteps, HelpDialog, type HelpTopic } from "../help";
 
 function General() {
   return (
@@ -80,7 +65,7 @@ function S7() {
   );
 }
 
-function S7Explorer() {
+export function S7ExplorerHelp() {
   return (
     <>
       <p>
@@ -258,27 +243,21 @@ function Tiempos() {
   );
 }
 
+type Topic = "inicio" | "general" | "s7" | "s7explorer" | "opcua" | "opcuasec" | "plcsim" | "tiempos";
+
+const TOPICS: HelpTopic<Topic>[] = [
+  { id: "inicio", label: "Primeros pasos", body: <FirstSteps here="plc" /> },
+  { id: "general", label: "Pasos", body: <General /> },
+  { id: "s7", label: "S7comm", body: <S7 /> },
+  { id: "s7explorer", label: "Explorador S7", body: <S7ExplorerHelp /> },
+  { id: "opcua", label: "OPC UA", body: <OpcUa /> },
+  { id: "opcuasec", label: "OPC UA con certificados", body: <OpcUaSec /> },
+  { id: "plcsim", label: "PLCSIM Advanced", body: <PlcSim /> },
+  { id: "tiempos", label: "Tiempos y fallos", body: <Tiempos /> },
+];
+
 export function PlcHelp({ onClose }: { onClose: () => void }) {
-  const [topic, setTopic] = useState<Topic>("general");
   return (
-    <Modal
-      wide
-      title="Cómo configurar las conexiones con el PLC"
-      onClose={onClose}
-      footer={<button className="btn primary" onClick={onClose}>Cerrar</button>}
-    >
-      <div className="help">
-        <Tabs tabs={TOPICS} active={topic} onChange={setTopic} />
-        <div className="help-body">
-          {topic === "general" && <General />}
-          {topic === "s7" && <S7 />}
-          {topic === "s7explorer" && <S7Explorer />}
-          {topic === "opcua" && <OpcUa />}
-          {topic === "opcuasec" && <OpcUaSec />}
-          {topic === "plcsim" && <PlcSim />}
-          {topic === "tiempos" && <Tiempos />}
-        </div>
-      </div>
-    </Modal>
+    <HelpDialog title="Cómo configurar las conexiones con el PLC" topics={TOPICS} initial="general" onClose={onClose} />
   );
 }

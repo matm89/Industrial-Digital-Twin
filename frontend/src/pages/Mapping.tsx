@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, describeError } from "../api";
 import { Empty, Filter, HeadField, Message, SearchIcon, StateIcon, Tabs } from "../components";
+import { HelpButton } from "../help";
 import { MappingEditor } from "../MappingEditor";
+import { MAPPING_GUIDE } from "./Guides";
 import { OpcUaExplorerPage } from "./OpcUaExplorer";
 import { S7ExplorerPage } from "./S7Explorer";
 import type { Issue, MappingView, Signal, SignalMapping } from "../types";
@@ -47,13 +49,17 @@ export function MappingPage() {
 
   return (
     <div className="page-stack">
-      <Tabs
-        tabs={VIEWS}
-        active={view}
-        onChange={(v) => {
-          window.location.hash = v === "signals" ? "#/mapping" : `#/mapping/${v}`;
-        }}
-      />
+      <div className="page-tabs">
+        <Tabs
+          tabs={VIEWS}
+          active={view}
+          onChange={(v) => {
+            window.location.hash = v === "signals" ? "#/mapping" : `#/mapping/${v}`;
+          }}
+        />
+        {/* key: al cambiar de subpestaña, la guía abre por el apartado de esa subpestaña */}
+        <HelpButton key={view} title="Cómo configurar el mapping PLC" topics={MAPPING_GUIDE} initial={view} />
+      </div>
       {view === "signals" && <SignalsView />}
       {view === "opcua" && <OpcUaExplorerPage />}
       {view === "s7" && <S7ExplorerPage />}

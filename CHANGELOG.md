@@ -4,6 +4,21 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
+## [0.22.2] - 2026-12-08
+
+### Añadido
+- **Guías «ⓘ Cómo configurar» en todas las pestañas**, pensadas para usuarios nuevos, con el
+  mismo diálogo por apartados que ya tenía Conexión PLC:
+  - **Equipos**: crear equipos desde plantilla, parámetros, conexiones y estado, sensores y
+    entradas analógicas, e importar equipos.
+  - **Mapping PLC**: mapear señales, campos del mapping (escalado, 4-20 mA, escritura
+    autorizada…), Explorador OPC UA y Explorador S7. Abre por el apartado de la subpestaña
+    activa.
+  - **Simulación**: controles (cargar, iniciar, paso, periodo, velocidad), órdenes y señales
+    (estados de «Al PLC») y forzados y fallos de sensores.
+  - Apartado común **Primeros pasos** con el orden de configuración Equipos → Mapping PLC →
+    Conexión PLC → Simulación, también en la ayuda de Conexión PLC.
+
 ## [0.22.1] - 2026-12-07
 
 ### Añadido

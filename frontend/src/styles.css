@@ -205,3 +205,7 @@ table.kv td { padding: 2px 0; word-break: break-all; }
 /* página con subpestañas (Mapping PLC: Señales, Explorador OPC UA, Explorador S7) */
 .page-stack { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .page-stack > .tabs { border-bottom: 1px solid var(--tint-border); }
+.page-tabs { display: flex; align-items: flex-end; gap: 8px; padding-right: 12px; background: #fff; border-bottom: 1px solid var(--tint-border); }
+.page-tabs > .tabs { flex: 1; }
+.page-tabs > .help-btn { margin-bottom: 4px; }
+.help-btn { white-space: nowrap; }
