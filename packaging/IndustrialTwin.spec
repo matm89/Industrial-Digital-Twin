@@ -21,7 +21,11 @@ binaries = []
 hiddenimports = collect_submodules("app") + collect_submodules("uvicorn")
 # adaptadores PLC opcionales: se incluyen si están instalados (pythonnet solo en Windows, PLCSIM).
 # keyring: sus backends (Administrador de credenciales de Windows) se descubren por entry points.
-for package in ("snap7", "asyncua", "pythonnet", "clr_loader", "keyring"):
+# pypdfium2: lector de P&ID en PDF (DLL de PDFium). anthropic: lector con IA (opcional).
+for package in (
+    "snap7", "asyncua", "pythonnet", "clr_loader", "keyring", "pypdfium2", "pypdfium2_raw",
+    "anthropic",
+):
     try:
         d, b, h = collect_all(package)
     except Exception:  # noqa: BLE001

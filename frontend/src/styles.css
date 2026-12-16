@@ -200,6 +200,10 @@ table.kv td { padding: 2px 0; word-break: break-all; }
 .import-grid { max-height: 42vh; }
 .import-grid input:not([type]), .import-grid select { width: 100%; box-sizing: border-box; font-size: 11px; }
 .import-grid input.rule-code { width: 70px; }
+.import-hint { font-family: system-ui, sans-serif; font-size: 10px; }
+.ai-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px 16px; margin: 8px 0; }
+.ai-form label { display: flex; flex-direction: column; gap: 2px; font-size: 11.5px; }
+.ai-form label:first-child { flex-direction: row; align-items: center; gap: 6px; }
 .chip-btn { border: 0; cursor: pointer; margin: 0 4px 2px 0; }
 
 /* página con subpestañas (Mapping PLC: Señales, Explorador OPC UA, Explorador S7) */
@@ -209,3 +213,70 @@ table.kv td { padding: 2px 0; word-break: break-all; }
 .page-tabs > .tabs { flex: 1; }
 .page-tabs > .help-btn { margin-bottom: 4px; }
 .help-btn { white-space: nowrap; }
+
+/* ───────────── Vista SCADA ───────────── */
+.seg { display: inline-flex; margin-left: 6px; }
+.seg .btn { border-radius: 0; }
+.seg .btn:first-child { border-radius: 3px 0 0 3px; }
+.seg .btn:last-child { border-radius: 0 3px 3px 0; margin-left: -1px; }
+.scada-ai { border-bottom: 1px solid var(--tint-border); background: #fbfcfe; font-size: 12px; }
+.scada-ai-head { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 6px 12px; }
+.scada-ai-body { padding: 0 12px 10px; max-height: 45vh; overflow: auto; }
+.scada-ai-body ol { margin: 4px 0; padding-left: 20px; }
+.scada-body { flex: 1; min-height: 0; display: flex; }
+.scada-canvas { flex: 1; min-width: 0; overflow: auto; background: #eef1f4; padding: 10px; }
+.scada-side { width: 300px; flex: none; border-left: 1px solid var(--line); overflow: auto; padding: 0 10px 10px; font-size: 12px; }
+.scada-side h4 { color: var(--blue); margin: 10px 0 4px; font-size: 12px; }
+.scada-side .grid td { padding: 2px 6px; }
+.scada-stage { position: relative; min-width: 300px; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .15); margin: 0 auto; }
+.scada-bg { display: block; width: 100%; height: auto; user-select: none; }
+.scada-bg.dim { opacity: .38; }
+.scada-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.scada-svg.placing { cursor: crosshair; }
+.scada-list { list-style: none; padding: 0; margin: 0; }
+.scada-list li { padding: 2px 0; }
+.scada-tags { word-break: break-word; font-size: 11px; }
+.scada-legend { list-style: none; padding: 0; margin: 0; }
+.scada-legend li { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+.scada-legend svg { width: 16px; height: 16px; flex: none; }
+
+/* símbolos: color según estado */
+.sy { --c: #8a96a3; --f: #fff; }
+.sy-on { --c: #2e9e4f; --f: #2e9e4f; }
+.sy-off { --c: #6b7886; --f: #fff; }
+.sy-moving { --c: #e08a00; --f: #ffd27a; }
+.sy-alarm { --c: #e08a00; --f: #e08a00; }
+.sy-fault { --c: #c9302c; --f: #c9302c; }
+.sy-bad { --c: #b0279a; --f: #f3d3ee; }
+.sy-unknown { --c: #aab4be; --f: #fff; }
+.sy .sy-body { fill: var(--f); stroke: var(--c); stroke-width: .14; }
+.sy .sy-line { fill: none; stroke: var(--c); stroke-width: .14; }
+.sy .sy-instr { fill: #fff; }
+.sy-on .sy-instr { fill: #e5f5ea; }
+.sy .sy-tank { fill: #fff; }
+.sy .sy-liquid { fill: #4a9be0; }
+.sy .sy-gas { fill: #b9e3c6; }
+.sy-alarm .sy-gas, .sy-alarm .sy-liquid { fill: #f6c76a; }
+.sy-fault .sy-gas, .sy-fault .sy-liquid { fill: #ef8f8b; }
+.sy .sy-outline { fill: none; stroke: var(--c); stroke-width: .14; }
+.sy-unknown .sy-body, .sy-unknown .sy-outline { stroke-dasharray: .3 .2; }
+.sy .sy-letter { text-anchor: middle; font-weight: 700; fill: #333b44; font-family: var(--font); }
+.sy-on .sy-body:not(.sy-instr) + .sy-letter, .sy-fault .sy-letter, .sy-alarm .sy-body:not(.sy-instr) + .sy-letter { fill: #fff; }
+.sy .sy-hit { fill: transparent; }
+.sy text.sy-tag, .sy text.sy-val { text-anchor: middle; font-family: var(--font); paint-order: stroke; stroke: #fff; stroke-width: .28em; stroke-linejoin: round; }
+.sy .sy-tag { font-weight: 700; fill: #1d2a36; }
+.sy .sy-val { fill: var(--c); font-weight: 600; }
+.sy text.sy-cmd { text-anchor: middle; font-family: var(--font); fill: #fff; font-weight: 600; }
+.sy .sy-cmd-bg { fill: #1f6fb8; }
+.sy { cursor: pointer; }
+.sy.edit { cursor: grab; }
+.sy.sel .sy-hit { fill: rgba(31, 111, 184, .12); stroke: #1f6fb8; stroke-width: 1.5; stroke-dasharray: 4 3; }
+.sy.hid { opacity: .35; }
+.sy-moving .sy-body, .sy-fault .sy-body, .sy-fault .sy-outline { animation: sy-blink 1s steps(2, start) infinite; }
+@keyframes sy-blink { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .sy-moving .sy-body, .sy-fault .sy-body, .sy-fault .sy-outline { animation: none; } }
+.chip.st-on { background: #dff3e6; color: #1f6b3a; }
+.chip.st-off, .chip.st-unknown { background: #e6ebf0; color: #445; }
+.chip.st-moving, .chip.st-alarm { background: #fff1d6; color: #7a5300; }
+.chip.st-fault { background: #fbe0de; color: #8f241f; }
+.chip.st-bad { background: #f6e0f2; color: #7a1d6a; }

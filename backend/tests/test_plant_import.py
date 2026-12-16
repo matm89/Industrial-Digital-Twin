@@ -144,9 +144,9 @@ def test_free_text_dedupes() -> None:
 @pytest.mark.parametrize(
     ("name", "data", "match"),
     [
-        ("plano.pdf", b"%PDF-1.7", "Pegar texto"),
+        ("plano.pdf", b"%PDF-1.7", "no se puede abrir el PDF"),
         ("plano.dwg", b"AC1032", "DXF"),
-        ("plano.png", b"\x89PNG", "imágenes"),
+        ("plano.png", b"\x89PNG", "Leer con IA"),
         ("vacio.csv", b"a;b\n1;2\n", "columna de tags"),
     ],
 )

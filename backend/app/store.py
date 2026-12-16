@@ -24,11 +24,13 @@ from app.persistence import (
     PLC_FILE,
     S7_SYMBOLS_FILE,
     TEMPLATES_FILE,
+    VISION_SETTINGS_FILE,
     PersistenceError,
     read_json,
     write_json_atomic,
 )
 from app.plant_import.rules import DEFAULT_RULES, ImportRules
+from app.plant_import.vision import VisionSettings
 from app.plc.config import PlcConfig
 
 
@@ -250,4 +252,27 @@ class ImportRuleStore:
         self._rules = rules.model_copy(deep=True)
         if self._path is not None:
             write_json_atomic(self._path, self._rules.model_dump(mode="json"))
+        return self.get()
+
+
+class VisionSettingsStore:
+    """Ajustes del lector de P&ID con IA (``vision_settings.json``); sin fichero, desactivado.
+    La API key no se guarda aquí, sino en el almacén de credenciales del sistema."""
+
+    def __init__(self, data_dir: Path | None = None) -> None:
+        self._path = None if data_dir is None else data_dir / VISION_SETTINGS_FILE
+        self._settings = VisionSettings()
+        if self._path is not None and (raw := read_json(self._path)) is not None:
+            try:
+                self._settings = VisionSettings.model_validate(raw)
+            except ValidationError as exc:
+                raise PersistenceError(f"{self._path} no es válido: {exc}") from exc
+
+    def get(self) -> VisionSettings:
+        return self._settings.model_copy(deep=True)
+
+    def replace(self, settings: VisionSettings) -> VisionSettings:
+        self._settings = settings.model_copy(deep=True)
+        if self._path is not None:
+            write_json_atomic(self._path, self._settings.model_dump(mode="json"))
         return self.get()

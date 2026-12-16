@@ -18,10 +18,12 @@ from app.api import (
     plc,
     session,
     simulation,
+    synoptic,
     version,
 )
 from app.config import LOOPBACK, effective_allowed_hosts, get_settings
 from app.errors import register_error_handlers
+from app.plant_import.vision import KEY_SERVICE, anthropic_client
 from app.plc.credentials import make_store
 from app.plc.manager import PlcManager
 from app.presence import ClientPresence
@@ -34,7 +36,9 @@ from app.store import (
     PlcConfigStore,
     S7SymbolStore,
     TemplateStore,
+    VisionSettingsStore,
 )
+from app.synoptic.store import SynopticStore
 from app.update import UpdateChecker
 
 log = logging.getLogger(__name__)
@@ -55,6 +59,11 @@ def create_app() -> FastAPI:
     app.state.template_store = TemplateStore(settings.data_dir)
     app.state.mapping_store = MappingStore(settings.data_dir)
     app.state.import_rule_store = ImportRuleStore(settings.data_dir)
+    # lector de P&ID con IA: desactivado por defecto; API key propia en el almacén del sistema
+    app.state.vision_store = VisionSettingsStore(settings.data_dir)
+    app.state.vision_keys = make_store(settings.credential_store, KEY_SERVICE)
+    app.state.vision_client_factory = anthropic_client
+    app.state.synoptic_store = SynopticStore(settings.data_dir)
     app.state.plc_config_store = PlcConfigStore(settings.data_dir)
     app.state.plc = PlcManager(
         app.state.runner,
@@ -97,6 +106,7 @@ def create_app() -> FastAPI:
     app.include_router(plc.router, prefix="/api/v1")
     app.include_router(simulation.router, prefix="/api/v1")
     app.include_router(forcings.router, prefix="/api/v1")
+    app.include_router(synoptic.router, prefix="/api/v1")
     app.include_router(session.router, prefix="/api/v1")
     if settings.static_dir is not None and (settings.static_dir / "index.html").is_file():
         # al final: las rutas de la API tienen prioridad sobre los ficheros estáticos

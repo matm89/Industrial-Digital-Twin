@@ -3,7 +3,7 @@
  * interfaz y no hacen cálculos ni llamadas a la API. La de Conexión PLC está en PlcHelp.tsx.
  */
 import { C, FirstSteps, type HelpTopic } from "../help";
-import { ImportHelp } from "./EquipmentImport";
+import { ImportAiHelp, ImportHelp } from "./EquipmentImport";
 import { S7ExplorerHelp } from "./PlcHelp";
 
 // ───────────────────────────── Equipos ─────────────────────────────
@@ -97,7 +97,7 @@ function EquipmentSensors() {
   );
 }
 
-type EquipmentTopic = "inicio" | "pasos" | "conexiones" | "sensores" | "importar";
+type EquipmentTopic = "inicio" | "pasos" | "conexiones" | "sensores" | "importar" | "ia";
 
 export const EQUIPMENT_GUIDE: HelpTopic<EquipmentTopic>[] = [
   { id: "inicio", label: "Primeros pasos", body: <FirstSteps here="equipos" /> },
@@ -105,6 +105,7 @@ export const EQUIPMENT_GUIDE: HelpTopic<EquipmentTopic>[] = [
   { id: "conexiones", label: "Conexiones y estado", body: <EquipmentLinks /> },
   { id: "sensores", label: "Sensores y entradas", body: <EquipmentSensors /> },
   { id: "importar", label: "Importar equipos", body: <ImportHelp /> },
+  { id: "ia", label: "Lector P&ID con IA", body: <ImportAiHelp /> },
 ];
 
 // ───────────────────────────── Mapping PLC ─────────────────────────────
@@ -277,4 +278,94 @@ export const SIMULATION_GUIDE: HelpTopic<SimulationTopic>[] = [
   { id: "control", label: "Controlar la simulación", body: <SimulationSteps /> },
   { id: "senales", label: "Órdenes y señales", body: <SimulationSignals /> },
   { id: "forzados", label: "Forzados y fallos", body: <SimulationForcings /> },
+];
+
+// ───────────────────────────── Vista SCADA ─────────────────────────────
+
+function ScadaSteps() {
+  return (
+    <>
+      <p>
+        La vista SCADA dibuja los equipos simulados encima del P&ID y los colorea con su estado. Es una pantalla de
+        diagnóstico del gemelo: el SCADA de planta sigue siendo WinCC Unified y el control lo hace el PLC.
+      </p>
+      <ol>
+        <li>
+          Crea antes los equipos en <b>Equipos</b> (a mano o con <b>Importar…</b> desde el mismo P&ID): el ID del equipo
+          debe ser su tag del plano (p. ej. <C>XV-101</C>; también vale <C>XV101</C>).
+        </li>
+        <li>
+          Pulsa <b>Cargar P&ID…</b> y elige el plano. Con un <b>PDF exportado del CAD</b> (con texto), cada equipo se coloca
+          solo encima de su tag y el texto se borra del fondo. Si el PDF tiene varias hojas, elige la <b>Página</b>.
+        </li>
+        <li>
+          En <b>✎ Editar</b> (fondo con texto): arrastra los símbolos para ajustar su sitio, coloca los de «Sin colocar» con{" "}
+          <b>Colocar</b> y un clic en el plano, cambia su tamaño u ocúltalos. Los cambios se guardan al soltar.
+        </li>
+        <li>
+          En <b>▶ Interactivo</b>: el P&ID queda de fondo, atenuado y <b>sin texto</b>. Pulsa <b>Cargar planta</b> e{" "}
+          <b>Iniciar</b> (aquí o en Simulación) y verás los equipos cambiar de color con los valores simulados y, en azul,{" "}
+          <b>PLC ▸</b> la orden que les manda el PLC.
+        </li>
+      </ol>
+      <p className="hint">
+        «Texto del plano» vuelve a mostrar el texto en modo interactivo. El tamaño de los símbolos y el zoom se ajustan en la
+        barra. Todo se guarda en la carpeta de datos (synoptic/).
+      </p>
+    </>
+  );
+}
+
+function ScadaColors() {
+  return (
+    <>
+      <ul>
+        <li><b>Verde</b>: válvula abierta, motor o compresor en marcha, depósito en rango, sensor con medida buena.</li>
+        <li><b>Gris (hueco)</b>: válvula cerrada, máquina parada, contacto en reposo.</li>
+        <li><b>Ámbar parpadeando</b>: en movimiento (válvula a medias o en carrera, máquina en rampa).</li>
+        <li><b>Ámbar</b>: alarma (LSH/LSL, PSH/PSL, alarma menor del compresor, contacto digital activo).</li>
+        <li><b>Rojo parpadeando</b>: fallo o disparo (fault, LSHH/LSLL, alivio abierto).</li>
+        <li><b>Magenta</b>: medida mala (hilo roto, cortocircuito, avería del interruptor).</li>
+        <li><b>Gris discontinuo</b>: sin datos; carga la planta y da un paso.</li>
+      </ul>
+      <p>
+        Los depósitos se rellenan con el nivel (agua) o la presión respecto a la máxima de trabajo (gas). Las válvulas
+        proporcionales muestran su posición en %. Los valores salen en tus unidades preferidas (las de los formularios).
+      </p>
+      <p className="hint">
+        <b>PLC ▸ orden</b> aparece solo si el gemelo leyó esa orden del PLC en el último paso (conexión abierta y señal con
+        mapping). Sin PLC, las órdenes se dan a mano en Simulación.
+      </p>
+    </>
+  );
+}
+
+function ScadaAi() {
+  return (
+    <>
+      <p>
+        <b>No hace falta IA</b> con un PDF exportado del CAD: el texto del PDF ya dice dónde está cada tag. La IA es{" "}
+        <b>opcional</b> y solo ayuda con planos <b>escaneados o en imagen</b> (sin texto), para ubicar los tags; aun así
+        puedes colocar los equipos a mano arrastrándolos.
+      </p>
+      <ol>
+        <li>Pulsa <b>Cómo configurar la IA</b> en la parte superior de la pestaña.</li>
+        <li>Crea una API key en console.anthropic.com → API Keys (el uso se factura en tu cuenta de Anthropic).</li>
+        <li>Marca <b>Activar el lector con IA</b>, <b>Guardar ajustes</b>, pega la key y <b>Guardar API key</b>.</li>
+        <li>Con el plano cargado, pulsa <b>✨ Ubicar con IA</b>: solo se buscan los equipos sin colocar. Revisa en Editar.</li>
+      </ol>
+      <p className="hint">
+        Son los mismos ajustes y la misma API key que el lector con IA de Equipos → Importar…. El plano sale del equipo
+        hacia la API de Anthropic solo al pulsar «Ubicar con IA». En una imagen no se puede borrar el texto: se atenúa.
+      </p>
+    </>
+  );
+}
+
+type ScadaTopic = "pasos" | "colores" | "ia";
+
+export const SCADA_GUIDE: HelpTopic<ScadaTopic>[] = [
+  { id: "pasos", label: "Montar la vista", body: <ScadaSteps /> },
+  { id: "colores", label: "Colores y órdenes", body: <ScadaColors /> },
+  { id: "ia", label: "IA (opcional)", body: <ScadaAi /> },
 ];

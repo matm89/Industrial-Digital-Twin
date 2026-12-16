@@ -29,6 +29,11 @@ import type {
   ImportPreview,
   ImportApplyItem,
   ImportApplyResult,
+  ImportReader,
+  VisionSettings,
+  VisionStatus,
+  SynopticView,
+  SynopticLocateResult,
 } from "./types";
 import { loadSchemas } from "./schema";
 
@@ -134,8 +139,15 @@ export const api = {
   importRules: () => request<ImportRules>("GET", "/plant/import/rules"),
   saveImportRules: (rules: ImportRules) => request<ImportRules>("PUT", "/plant/import/rules", rules),
   resetImportRules: () => request<ImportRules>("POST", "/plant/import/rules/reset"),
-  importPreview: (input: { file: { name: string; content_base64: string } } | { text: string }) =>
-    request<ImportPreview>("POST", "/plant/import/preview", input),
+  importPreview: (
+    input: { file: { name: string; content_base64: string } } | { text: string },
+    reader: ImportReader = "text",
+  ) => request<ImportPreview>("POST", "/plant/import/preview", { ...input, reader }),
+  visionStatus: () => request<VisionStatus>("GET", "/plant/import/vision"),
+  saveVision: (settings: VisionSettings) => request<VisionStatus>("PUT", "/plant/import/vision", settings),
+  setVisionKey: (apiKey: string) =>
+    request<VisionStatus>("PUT", "/plant/import/vision/api-key", { api_key: apiKey }),
+  deleteVisionKey: () => request<VisionStatus>("DELETE", "/plant/import/vision/api-key"),
   importApply: (items: ImportApplyItem[]) =>
     request<ImportApplyResult>("POST", "/plant/import/apply", { items }),
   opcuaEndpoints: (url: string) =>
@@ -173,6 +185,19 @@ export const api = {
     request<SimState>("PUT", "/simulation/inputs", { inputs }),
   simSignals: () => request<SimSignals>("GET", "/simulation/signals"),
   simEvents: () => request<SimEvent[]>("GET", "/simulation/events"),
+  synoptic: () => request<SynopticView>("GET", "/synoptic"),
+  synopticDrawing: (file: { name: string; content_base64: string }, page = 1) =>
+    request<SynopticView>("POST", "/synoptic/drawing", { file, page }),
+  synopticBackgroundUrl: (text: boolean, revision: number) =>
+    `/api/v1/synoptic/background?text=${text}&r=${revision}`,
+  synopticPlace: (target: string, p: { x: number; y: number; scale?: number; hidden?: boolean }) =>
+    request<SynopticView>("PUT", `/synoptic/placements/${encodeURIComponent(target)}`, p),
+  synopticUnplace: (target: string) =>
+    request<SynopticView>("DELETE", `/synoptic/placements/${encodeURIComponent(target)}`),
+  synopticPage: (page: number) => request<SynopticView>("POST", "/synoptic/page", { page }),
+  synopticSettings: (symbol_scale: number) => request<SynopticView>("PUT", "/synoptic/settings", { symbol_scale }),
+  synopticClear: () => request<SynopticView>("DELETE", "/synoptic"),
+  synopticLocate: () => request<SynopticLocateResult>("POST", "/synoptic/locate"),
   forcings: () => request<ForcingsView>("GET", "/simulation/forcings"),
   forceAnalog: (
     id: string,

@@ -444,6 +444,12 @@ export interface ImportPreviewItem {
   status: ImportStatus;
   message: string;
   selected: boolean;
+  /** Página del PDF o plano (1 = primera). */
+  page: number | null;
+  /** Confianza 0-1: lectura del tag × encaje de la regla. */
+  confidence: number;
+  /** Pista del lector: símbolo que ve la IA, burbuja ISA unida, cajetín… */
+  hint: string;
 }
 
 export interface ImportPreview {
@@ -453,6 +459,28 @@ export interface ImportPreview {
   counts: Record<ImportStatus, number>;
   unknown_codes: Record<string, number>;
   warnings: string[];
+  reader: ImportReader;
+  low_confidence: number;
+}
+
+/** text: texto del fichero, sin red. vision: IA opcional (planos escaneados o imágenes). */
+export type ImportReader = "text" | "vision";
+
+export interface VisionSettings {
+  schema_version: 1;
+  enabled: boolean;
+  model: string;
+  effort: "low" | "medium" | "high";
+  max_pages: number;
+  grid: number;
+}
+
+export interface VisionStatus {
+  settings: VisionSettings;
+  has_api_key: boolean;
+  key_store_error: string | null;
+  pdf_available: boolean;
+  sdk_available: boolean;
 }
 
 export interface ImportApplyItem {
@@ -468,4 +496,52 @@ export interface ImportApplyResult {
   created: string[];
   components: number;
   analog_inputs: number;
+}
+
+// ───────────── Vista SCADA (sinóptico sobre el P&ID) ─────────────
+
+export type SynopticKind = "water_tank" | "gas_tank" | "valve" | "motor" | "compressor" | "sensor" | "digital_sensor";
+
+export interface SynopticLayout {
+  schema_version: 1;
+  revision: number;
+  source_name: string | null;
+  kind: "none" | "pdf_vector" | "pdf_raster" | "image";
+  media_type: string | null;
+  text_removed: boolean;
+  page: number;
+  page_count: number;
+  width_px: number;
+  height_px: number;
+  symbol_scale: number;
+}
+
+export interface SynopticTarget {
+  target: string;
+  kind: SynopticKind;
+  /** Válvula: on_off / proportional; sensor: PT, LT… */
+  subkind: string | null;
+  name: string;
+}
+
+export interface SynopticItem extends SynopticTarget {
+  x: number;
+  y: number;
+  scale: number;
+  source: "manual" | "text" | "vision";
+  hidden: boolean;
+}
+
+export interface SynopticView {
+  layout: SynopticLayout;
+  items: SynopticItem[];
+  unplaced: SynopticTarget[];
+  unknown_tags: string[];
+}
+
+export interface SynopticLocateResult {
+  view: SynopticView;
+  asked: number;
+  found: number;
+  detail: string;
 }

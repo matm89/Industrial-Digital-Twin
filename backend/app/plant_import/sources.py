@@ -7,10 +7,14 @@
 - **Plano DXF** (ASCII) exportado del P&ID: textos (TEXT/MTEXT) y atributos de bloque (ATTRIB). Si
   un bloque guarda las letras y el número del tag en atributos distintos (``XV`` + ``101``), se
   unen en ``XV-101``.
+- **PDF vectorial** del P&ID: texto con coordenadas (``pdf_reader``), con burbujas ISA unidas.
 - **Texto pegado** (por ejemplo, copiado de un PDF con Ctrl+A/Ctrl+C): se buscan palabras con forma
   de tag.
 
-PDF, DWG e imágenes no se interpretan: se indica al usuario cómo sacar el texto.
+Cada tag lleva una **confianza** de extracción (0-1) según su forma: un tag ISA claro
+(``03-XV-101``) es más fiable que una palabra cualquiera con letras y números (número de línea,
+de plano…). DWG e imágenes no se leen aquí; las imágenes y los PDF escaneados se leen con el
+lector opcional con IA (``vision``).
 """
 
 import re
@@ -20,6 +24,13 @@ from typing import Literal
 from app.tabular import TableFormatError, decode_text, text_rows, xlsx_sheets
 
 MAX_TAGS = 5000
+IMAGE_EXTENSIONS = ("png", "jpg", "jpeg", "webp", "gif", "tif", "tiff", "bmp")
+
+
+class NoTextError(TableFormatError):
+    """El documento no tiene texto legible (PDF escaneado, imagen): solo lo lee la IA."""
+
+
 # palabra con letras y números, con segmentos unidos por «-» o «_» (03-XV-101, U1-XV-102, HPS01)
 _TOKEN_RE = re.compile(r"(?<![A-Za-z0-9_-])[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)*(?![A-Za-z0-9_-])")
 
@@ -48,11 +59,33 @@ _DESC_HEADERS = (
 )  # fmt: skip
 
 
+# tag ISA: área opcional, letras de función y número de lazo (03-XV-101, FT101, U1-PIC-201A)
+_ISA_RE = re.compile(r"^(?:[A-Z0-9]{1,6}[-_])?[A-Z]{1,5}[-_]?[0-9]{1,6}[A-Z]?$")
+
+
+def shape_confidence(tag: str) -> float:
+    """Confianza de que una palabra con forma de tag sea un equipo o instrumento.
+
+    0,95 si sigue el patrón ISA; 0,4 si parece un número de línea o de plano (4 o más segmentos,
+    o un segmento largo solo de cifras); 0,6 en el resto.
+    """
+    t = tag.strip().upper()
+    if _ISA_RE.fullmatch(t):
+        return 0.95
+    parts = re.split(r"[-_]", t)
+    if len(parts) >= 4 or any(len(p) >= 7 and p.isdigit() for p in parts):
+        return 0.4
+    return 0.6
+
+
 @dataclass(frozen=True)
 class RawTag:
     tag: str
     description: str = ""
     row: int | None = None  # fila del fichero (1 = primera), si es una tabla
+    page: int | None = None  # página del PDF o plano (1 = primera)
+    confidence: float = 1.0  # confianza de la extracción (0-1)
+    hint: str = ""  # pista del lector (símbolo que ve la IA, burbuja ISA unida…)
 
 
 @dataclass
@@ -108,7 +141,7 @@ def _from_rows(rows: list[list[str]], where: str) -> Extracted | None:
     if header is not None:
         h, tag_col, desc_col = header
         tags = [
-            RawTag(_cell(r, tag_col), _cell(r, desc_col), h + 2 + k)
+            RawTag(_cell(r, tag_col), _cell(r, desc_col), h + 2 + k, confidence=1.0)
             for k, r in enumerate(rows[h + 1 :])
             if _cell(r, tag_col)
         ]
@@ -121,7 +154,7 @@ def _from_rows(rows: list[list[str]], where: str) -> Extracted | None:
         return None
     col = best[0]
     tags = [
-        RawTag(_cell(r, col), "", k + 1)
+        RawTag(_cell(r, col), "", k + 1, confidence=min(0.8, shape_confidence(_cell(r, col))))
         for k, r in enumerate(rows)
         if _looks_like_tag(_cell(r, col))
     ]
@@ -206,7 +239,7 @@ def _tags_in(text: str) -> list[RawTag]:
         key = tag.upper()
         if key not in seen:
             seen.add(key)
-            out.append(RawTag(tag))
+            out.append(RawTag(tag, confidence=shape_confidence(tag)))
     return out
 
 
@@ -218,18 +251,29 @@ def extract(name: str, data: bytes) -> Extracted:
     """Tags de un fichero según su tipo (por extensión y contenido)."""
     ext = name.lower().rsplit(".", 1)[-1] if "." in name else ""
     if ext == "pdf" or data.startswith(b"%PDF"):
-        raise TableFormatError(
-            f"{name}: los PDF no se leen directamente. Abre el PDF, selecciona todo el texto "
-            "(Ctrl+A, Ctrl+C) y pégalo en «Pegar texto», o exporta la lista de equipos de la "
-            "herramienta P&ID a Excel/CSV"
-        )
+        from app.plant_import.pdf_reader import from_pdf
+
+        return from_pdf(name, data)
     if ext == "dwg" or data.startswith(b"AC10"):
         raise TableFormatError(f"{name}: DWG no se lee; expórtalo a DXF desde AutoCAD")
-    if ext in ("png", "jpg", "jpeg", "tif", "tiff", "bmp", "gif"):
-        raise TableFormatError(f"{name}: las imágenes no se leen; usa la lista de equipos o el DXF")
+    if ext in IMAGE_EXTENSIONS:
+        raise NoTextError(
+            f"{name}: una imagen no tiene texto que leer; usa «Leer con IA» (si está activada) "
+            "o la lista de equipos"
+        )
     if ext == "dxf":
         return from_dxf(name, data)
     return from_table_file(name, data)
 
 
-__all__ = ["MAX_TAGS", "is_tag", "Extracted", "RawTag", "extract", "from_text"]
+__all__ = [
+    "IMAGE_EXTENSIONS",
+    "MAX_TAGS",
+    "Extracted",
+    "NoTextError",
+    "RawTag",
+    "extract",
+    "from_text",
+    "is_tag",
+    "shape_confidence",
+]

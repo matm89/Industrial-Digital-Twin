@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { AiSettingsPanel, aiReady as isAiReady, aiWhyNot as whyNoAi } from "../AiSettings";
 import { api, ApiError, describeError } from "../api";
 import { Message, Modal, Tabs } from "../components";
 import { optionLabel } from "../labels";
@@ -7,21 +8,24 @@ import type {
   ImportApplyItem,
   ImportPreview,
   ImportPreviewItem,
+  ImportReader,
   ImportRule,
   ImportStatus,
   Json,
   Template,
+  VisionStatus,
 } from "../types";
 
-type Tab = "import" | "rules" | "help";
+type Tab = "import" | "rules" | "ai" | "help";
 type Source = { file: { name: string; content_base64: string } } | { text: string };
-type Show = "all" | "create" | "problems";
+type Show = "all" | "create" | "problems" | "low";
 /** Destino de un tag: "t:<plantilla>", "a:<tipo de entrada analógica>", "ignore" o "" (sin tipo). */
 type Target = string;
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "import", label: "Importar" },
   { id: "rules", label: "Reglas tag → equipo" },
+  { id: "ai", label: "Lector con IA" },
   { id: "help", label: "Ayuda" },
 ];
 
@@ -35,6 +39,27 @@ const STATUS: Record<ImportStatus, { label: string; chip: string }> = {
 };
 
 const LOCKED: ImportStatus[] = ["exists", "duplicate", "invalid"];
+const LOW = 0.5;
+const AI_FILES = /\.(pdf|png|jpe?g|webp|gif)$/i;
+
+/** Confianza 0-1 → chip: alta (≥ 80 %), media (≥ 50 %) o baja. */
+function Confidence({ item }: { item: ImportPreviewItem }) {
+  const pct = Math.round(item.confidence * 100);
+  const [label, chip] = item.confidence >= 0.8 ? ["alta", "ok"] : item.confidence >= LOW ? ["media", "warn"] : ["baja", "faulted"];
+  const why = [
+    `Confianza ${pct} %: lectura del tag × encaje de la regla`,
+    item.rule_code ? `regla ${item.rule_code}` : "sin regla",
+    item.hint,
+    item.page ? `página ${item.page}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <span className={`chip ${chip}`} title={why}>
+      {label} {pct} %
+    </span>
+  );
+}
 
 async function toBase64(file: File): Promise<string> {
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -99,6 +124,8 @@ export function EquipmentImportDialog(props: { onClose: () => void; onDone: () =
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [rows, setRows] = useState<ImportPreviewItem[]>([]);
   const [show, setShow] = useState<Show>("all");
+  const [vision, setVision] = useState<VisionStatus | null>(null);
+  const [noText, setNoText] = useState(false);
 
   useEffect(() => {
     api.templates().then(setTemplates).catch((e) => setError(describeError(e)));
@@ -106,6 +133,7 @@ export function EquipmentImportDialog(props: { onClose: () => void; onDone: () =
       .then((k) => setAiKinds(Object.entries(k).filter(([, i]) => i.plant_input).map(([kind]) => kind)))
       .catch((e) => setError(describeError(e)));
     api.importRules().then((r) => setRules(r.rules)).catch((e) => setError(describeError(e)));
+    api.visionStatus().then(setVision).catch((e) => setError(describeError(e)));
     loadSchemas()
       .then((sc) => {
         setFluids(fieldsOf(schemaByKind(sc, "valve"), sc).find((x) => x.key === "fluid")?.options ?? []);
@@ -115,26 +143,34 @@ export function EquipmentImportDialog(props: { onClose: () => void; onDone: () =
   }, []);
 
   const kindOf = (templateId: string | null) => templates.find((t) => t.id === templateId)?.kind;
+  const aiReady = isAiReady(vision);
+  const aiWhyNot = whyNoAi(vision);
 
-  async function runPreview(src: Source) {
+
+  async function runPreview(src: Source, reader: ImportReader = "text") {
     setBusy(true);
     setError(null);
     setInfo(null);
+    setNoText(false);
+    if (reader === "vision") setInfo("Leyendo el plano con IA… puede tardar un minuto.");
     try {
-      const p = await api.importPreview(src);
+      const p = await api.importPreview(src, reader);
       setSource(src);
       setPreview(p);
       setRows(p.items);
+      setInfo(null);
     } catch (e) {
+      setInfo(null);
       setError(errorText(e));
+      setNoText(e instanceof ApiError && e.code === "import_no_text");
     } finally {
       setBusy(false);
     }
   }
 
-  async function previewFile() {
+  async function previewFile(reader: ImportReader = "text") {
     if (!file) return;
-    await runPreview({ file: { name: file.name, content_base64: await toBase64(file) } });
+    await runPreview({ file: { name: file.name, content_base64: await toBase64(file) } }, reader);
   }
 
   // --- filas de la vista previa ---
@@ -171,10 +207,17 @@ export function EquipmentImportDialog(props: { onClose: () => void; onDone: () =
       rows
         .map((r, i) => ({ r, i }))
         .filter(({ r }) =>
-          show === "all" ? true : show === "create" ? r.selected : r.status !== "new" && r.status !== "ignored",
+          show === "all"
+            ? true
+            : show === "create"
+              ? r.selected
+              : show === "low"
+                ? r.confidence < LOW
+                : r.status !== "new" && r.status !== "ignored",
         ),
     [rows, show],
   );
+  const multiPage = rows.some((r) => (r.page ?? 1) > 1);
   const chosen = rows.filter((r) => r.selected && r.id && (r.action === "template" || r.action === "analog_input"));
   const allVisibleSelected = visible.length > 0 && visible.every(({ r }) => r.selected || LOCKED.includes(r.status) || !itemTarget(r) || r.action === "ignore");
 
@@ -204,10 +247,18 @@ export function EquipmentImportDialog(props: { onClose: () => void; onDone: () =
       const parts = [`${res.components} equipos`];
       if (res.analog_inputs) parts.push(`${res.analog_inputs} entradas analógicas`);
       setInfo(`Creados ${parts.join(" y ")}. Están sin conectar: conéctalos desde su ficha.`);
-      if (source) {
+      if (source && preview?.reader === "text") {
         const p = await api.importPreview(source);
         setPreview(p);
         setRows(p.items);
+      } else {
+        // leído con IA: no se vuelve a llamar a la API; se marcan aquí los recién creados
+        const created = new Set(res.created);
+        setRows((rs) =>
+          rs.map((r) =>
+            r.id && created.has(r.id) ? { ...r, status: "exists", selected: false, message: "Creado" } : r,
+          ),
+        );
       }
     } catch (e) {
       setError(errorText(e));
@@ -246,7 +297,7 @@ export function EquipmentImportDialog(props: { onClose: () => void; onDone: () =
       setRules(saved.rules);
       setRulesDirty(false);
       setInfo("Reglas guardadas.");
-      if (source) await runPreview(source);
+      if (source && preview?.reader === "text") await runPreview(source);
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -300,6 +351,8 @@ export function EquipmentImportDialog(props: { onClose: () => void; onDone: () =
           Crear {chosen.length} equipos
         </button>
       </>
+    ) : tab === "ai" ? (
+      <button className="btn" onClick={props.onClose}>Cerrar</button>
     ) : tab === "rules" ? (
       <>
         <button className="btn" disabled={busy} onClick={() => void resetRules()}>Restablecer reglas de partida</button>
@@ -323,9 +376,33 @@ export function EquipmentImportDialog(props: { onClose: () => void; onDone: () =
               <div className="import-src">
                 <div>
                   <b>Fichero</b>{" "}
-                  <input type="file" accept=".xlsx,.csv,.txt,.tsv,.dxf,.pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-                  <button className="btn" disabled={!file || busy} onClick={() => void previewFile()}>Vista previa</button>
-                  <p className="hint">Listado de equipos o lista exportada del P&ID (.xlsx, .csv) o plano DXF.</p>
+                  <input
+                    type="file"
+                    accept=".xlsx,.csv,.txt,.tsv,.dxf,.pdf,.png,.jpg,.jpeg,.webp,.gif"
+                    onChange={(e) => {
+                      setFile(e.target.files?.[0] ?? null);
+                      setNoText(false);
+                    }}
+                  />
+                  <button className="btn" disabled={!file || busy} onClick={() => void previewFile()}>Vista previa</button>{" "}
+                  <button
+                    className={`btn${noText && aiReady ? " primary" : ""}`}
+                    disabled={!file || busy || !aiReady || !AI_FILES.test(file.name)}
+                    title={aiWhyNot || "Envía el plano a la API de Anthropic con tu API key y propone los tags que ve"}
+                    onClick={() => void previewFile("vision")}
+                  >
+                    Leer con IA
+                  </button>
+                  <p className="hint">
+                    Listado de equipos (.xlsx, .csv), plano DXF o <b>P&ID en PDF</b> (se lee su texto, sin red). Un PDF escaneado
+                    o una imagen se leen con <b>Leer con IA</b> (opcional; envía el plano a Anthropic).
+                  </p>
+                  {noText && !aiReady && (
+                    <Message kind="warnmsg">
+                      Este plano no tiene texto. Puedes activar el lector con IA en la pestaña «Lector con IA» o usar el listado
+                      de equipos.
+                    </Message>
+                  )}
                 </div>
                 <div>
                   <b>o texto pegado</b>
@@ -340,7 +417,13 @@ export function EquipmentImportDialog(props: { onClose: () => void; onDone: () =
                     <b>{preview.source}</b>: {preview.detail}. {preview.items.length} tags · {preview.counts.new} nuevos ·{" "}
                     {preview.counts.exists} ya existen · {preview.counts.duplicate} repetidos · {preview.counts.unknown} sin regla
                     {preview.counts.invalid ? ` · ${preview.counts.invalid} no válidos` : ""}
+                    {preview.low_confidence ? ` · ${preview.low_confidence} con confianza baja` : ""}
                   </p>
+                  {preview.reader === "vision" && (
+                    <Message kind="warnmsg">
+                      Tags propuestos por la IA: revisa cada fila (tag, tipo y nombre) antes de crear los equipos.
+                    </Message>
+                  )}
                   {preview.warnings.map((w) => <Message key={w} kind="warnmsg">{w}</Message>)}
                   {Object.keys(preview.unknown_codes).length > 0 && (
                     <p className="hint">
@@ -356,6 +439,7 @@ export function EquipmentImportDialog(props: { onClose: () => void; onDone: () =
                     <label><input type="radio" checked={show === "all"} onChange={() => setShow("all")} /> Todos</label>
                     <label><input type="radio" checked={show === "create"} onChange={() => setShow("create")} /> Solo los que se crearán</label>
                     <label><input type="radio" checked={show === "problems"} onChange={() => setShow("problems")} /> Solo los que no se crearán</label>
+                    <label><input type="radio" checked={show === "low"} onChange={() => setShow("low")} /> Solo confianza baja (revisar)</label>
                   </div>
                   <div className="grid-wrap import-grid">
                     <table className="grid">
@@ -368,6 +452,7 @@ export function EquipmentImportDialog(props: { onClose: () => void; onDone: () =
                           <th>ID</th>
                           <th>Nombre</th>
                           <th>Tipo de equipo</th>
+                          <th>Confianza</th>
                           <th>Estado</th>
                         </tr>
                       </thead>
@@ -385,7 +470,14 @@ export function EquipmentImportDialog(props: { onClose: () => void; onDone: () =
                                   onChange={(e) => setRow(i, { selected: e.target.checked })}
                                 />
                               </td>
-                              <td className="mono">{r.tag}</td>
+                              <td className="mono">
+                                {r.tag}
+                                {(r.hint || (multiPage && r.page)) && (
+                                  <div className="hint import-hint">
+                                    {[r.hint, multiPage && r.page ? `pág. ${r.page}` : ""].filter(Boolean).join(" · ")}
+                                  </div>
+                                )}
+                              </td>
                               <td className="mono">{r.id ?? "—"}</td>
                               <td>
                                 <input value={r.name} maxLength={80} disabled={locked} onChange={(e) => setRow(i, { name: e.target.value })} />
@@ -395,6 +487,9 @@ export function EquipmentImportDialog(props: { onClose: () => void; onDone: () =
                                   <option value="">— sin tipo —</option>
                                   <TargetOptions templates={templates} aiKinds={aiKinds} withIgnore />
                                 </select>
+                              </td>
+                              <td className="c">
+                                <Confidence item={r} />
                               </td>
                               <td>
                                 <span className={`chip ${STATUS[r.status].chip}`}>{STATUS[r.status].label}</span>{" "}
@@ -408,6 +503,7 @@ export function EquipmentImportDialog(props: { onClose: () => void; onDone: () =
                   </div>
                   <p className="hint">
                     Se crean todos los marcados o ninguno (si alguno falla, no se crea nada). Los equipos que ya existen no se tocan.
+                    Las filas con confianza baja salen desmarcadas: revísalas y márcalas si son correctas.
                   </p>
                 </>
               )}
@@ -493,6 +589,8 @@ export function EquipmentImportDialog(props: { onClose: () => void; onDone: () =
             </>
           )}
 
+          {tab === "ai" && <AiSettingsPanel onStatus={setVision} />}
+
           {tab === "help" && <ImportHelp />}
         </div>
       </div>
@@ -519,21 +617,68 @@ export function ImportHelp() {
           atributos distintos (XV + 101) se unen como XV-101. Un DWG hay que guardarlo antes como DXF.
         </li>
         <li>
-          <b>PDF</b>: ábrelo, selecciona todo el texto (Ctrl+A, Ctrl+C) y pégalo en «texto pegado». Un PDF escaneado (imagen)
-          no tiene texto: hace falta el listado o el DXF.
+          <b>P&ID en PDF</b> exportado de la herramienta CAD (AutoCAD, Plant 3D, SmartPlant…): se lee su texto con su posición,
+          sin red. Las burbujas de instrumento con letras y número en dos líneas (FT encima de 101) se unen como FT-101, y los
+          textos del cajetín (número de plano, revisión) bajan de confianza. Los números de línea (2"-W-1001-A1A) se descartan.
+        </li>
+        <li>
+          <b>PDF escaneado o imagen</b> (PNG, JPEG): no tiene texto. Se puede leer con <b>Leer con IA</b> si lo activas en
+          la pestaña «Lector con IA» con tu API key de Anthropic (opcional). Si no, usa el listado o el DXF.
         </li>
       </ul>
+      <h4>Confianza</h4>
+      <p>
+        Cada fila muestra una confianza (alta ≥ 80 %, media ≥ 50 %, baja): cómo de claro es el tag (forma ISA como 03-XV-101,
+        burbuja unida, texto suelto, cajetín; o lo que indica la IA, como mucho 90 %) por cómo encaja la regla (exacta 100 %,
+        empieza por 90 %, contiene 80 %, sin regla 50 %). Las filas con confianza baja salen <b>desmarcadas</b>: usa el filtro
+        «Solo confianza baja» para revisarlas. Pasa el ratón por la confianza para ver el motivo.
+      </p>
       <h4>Pasos</h4>
       <ol>
         <li>En <b>Reglas tag → equipo</b>, revisa qué tipo de equipo corresponde a cada código (XV → válvula on/off, HPS → depósito de gas…) y el fluido o gas fijo. La coincidencia puede ser <b>exacta</b>, <b>empieza por</b> o <b>contiene</b> (el texto en cualquier parte del tag; se usa si ninguna exacta o «empieza por» encaja). Guarda.</li>
-        <li>En <b>Importar</b>, elige el fichero o pega el texto y pulsa <b>Vista previa</b>.</li>
-        <li>Revisa la tabla: puedes cambiar el nombre o el tipo de cada fila y desmarcar las que no quieras. Los códigos sin regla aparecen arriba; pulsa uno para crear su regla.</li>
+        <li>En <b>Importar</b>, elige el fichero o pega el texto y pulsa <b>Vista previa</b> (o <b>Leer con IA</b> para un plano escaneado).</li>
+        <li>Revisa la tabla: puedes cambiar el nombre o el tipo de cada fila y desmarcar las que no quieras. Revisa sobre todo las de confianza baja. Los códigos sin regla aparecen arriba; pulsa uno para crear su regla.</li>
         <li>Pulsa <b>Crear N equipos</b>. Se crean todos o ninguno, sin tocar los existentes.</li>
         <li>Los equipos quedan <b>sin conectar</b> (aviso «suelto») y con los parámetros de su plantilla: ajústalos y conéctalos desde su ficha. Sus señales aparecen ya en <b>Mapping PLC</b>, sin mapear.</li>
       </ol>
       <p className="hint">
         El ID del equipo es el tag; los caracteres no permitidos (espacios, «/», «.») pasan a «-». Los instrumentos (PT, TT…) se
         pueden importar como entradas analógicas de planta con una regla de tipo «Entrada analógica»; por defecto no hay regla para ellos.
+      </p>
+    </>
+  );
+}
+
+export function ImportAiHelp() {
+  return (
+    <>
+      <p>
+        El <b>lector con IA</b> es opcional y está <b>desactivado por defecto</b>. Sirve para P&ID escaneados o en imagen, que no
+        tienen texto. Un PDF exportado del CAD se lee sin IA ni red.
+      </p>
+      <ol>
+        <li>Crea una API key en console.anthropic.com (API Keys). El uso se factura en tu cuenta de Anthropic.</li>
+        <li>
+          En <b>Equipos → Importar… → Lector con IA</b>, marca <b>Activar el lector con IA</b>, pega la API key y pulsa{" "}
+          <b>Guardar API key</b> (va al almacén de credenciales del sistema y no se vuelve a mostrar). Guarda los ajustes.
+        </li>
+        <li>
+          Ajustes: <b>modelo</b> (por defecto claude-opus-5-5), <b>esfuerzo</b> (medio recomendado), <b>páginas como máximo</b>{" "}
+          y <b>zonas por página</b>: cada página se divide en zonas (2×2 por defecto) para que los textos pequeños se lean bien.
+          Cada zona es una llamada a la API.
+        </li>
+        <li>
+          En <b>Importar</b>, elige el PDF o la imagen y pulsa <b>Leer con IA</b>. Tarda de segundos a un par de minutos según
+          páginas y zonas.
+        </li>
+        <li>
+          Revisa la vista previa: la IA propone tag, símbolo («IA: válvula de bola») y texto de servicio como nombre. Su
+          confianza nunca pasa del 90 %. Corrige lo necesario y pulsa <b>Crear N equipos</b>.
+        </li>
+      </ol>
+      <p className="hint">
+        Las imágenes del plano salen del equipo hacia la API de Anthropic: úsalo solo si la política de tu empresa lo permite.
+        Para quitarlo, desmarca «Activar» y pulsa <b>Borrar API key</b>.
       </p>
     </>
   );

@@ -103,5 +103,5 @@ class KeyringCredentialStore:
         return True
 
 
-def make_store(kind: str) -> CredentialStore:
-    return MemoryCredentialStore() if kind == "memory" else KeyringCredentialStore()
+def make_store(kind: str, service: str = SERVICE) -> CredentialStore:
+    return MemoryCredentialStore() if kind == "memory" else KeyringCredentialStore(service)

@@ -27,14 +27,15 @@ editables por el usuario.
 | `.xlsx` / `.csv` / `.txt` | Cabecera Tag / Tag No. / Equipo / Item / Código… (+ Descripción / Servicio como nombre). Sin cabecera, la columna con más valores con forma de tag. En `.xlsx`, la hoja con cabecera reconocida (o la de más tags). |
 | `.dxf` ASCII | TEXT, MTEXT (sin códigos de formato) y ATTRIB. Si un bloque tiene un atributo solo de letras y otro solo de número, se añade `LETRAS-NÚMERO`. |
 | Texto pegado | Palabras en mayúsculas con letras y números (`03-XV-101`). Repetidos se funden. |
-| PDF, DWG, imágenes | No se leen. PDF: copiar el texto y pegarlo; DWG: guardar como DXF. |
+| `.pdf` vectorial | Desde v0.23.0: texto con coordenadas, burbujas ISA y confianza (doc 32). |
+| PDF escaneado, imágenes | Solo con el lector opcional con IA (doc 32). |
+| DWG | No se lee: guardarlo como DXF. |
 
 Lo que no tiene regla aparece «Sin regla», desmarcado, con su código en la lista de códigos
 desconocidos (un clic crea la regla).
 
-**Decisión:** no se añade lector de PDF ni OCR. El texto de un PDF vectorial se copia desde el
-visor; un PDF escaneado necesitaría OCR (dependencia pesada y resultados poco fiables en P&ID).
-Si hace falta leer PDF directamente, la opción sería `pypdf` (Python puro).
+**Decisión (revisada en v0.23.0, doc 32):** el PDF se lee con `pypdfium2`; no hay OCR local. Un
+PDF escaneado o una imagen solo se leen con el lector opcional con IA.
 
 ## Vista previa y alta
 

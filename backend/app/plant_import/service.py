@@ -20,6 +20,10 @@ from app.plant_import.rules import Action, ImportRule, classify, tag_to_id
 from app.plant_import.sources import MAX_TAGS, Extracted
 
 Status = Literal["new", "exists", "duplicate", "unknown", "ignored", "invalid"]
+LOW_CONFIDENCE = 0.5  # por debajo, la fila sale desmarcada para que el usuario la revise
+# cuánto se fía la clasificación según el tipo de regla que ha encajado
+_RULE_FACTOR = {"exact": 1.0, "prefix": 0.9, "contains": 0.8}
+_NO_RULE_FACTOR = 0.5
 MAX_APPLY = MAX_TAGS
 TemplateLookup = Callable[[str], ComponentTemplate | None]
 
@@ -38,6 +42,14 @@ class PreviewItem(BaseModel):
     status: Status
     message: str = ""
     selected: bool
+    page: int | None = Field(default=None, description="Página del PDF o plano")
+    confidence: float = Field(
+        default=1.0,
+        ge=0,
+        le=1,
+        description="Confianza (0-1): lectura del tag × encaje de la regla",
+    )
+    hint: str = Field(default="", description="Pista del lector (símbolo visto por la IA…)")
 
 
 class ImportPreview(BaseModel):
@@ -47,6 +59,8 @@ class ImportPreview(BaseModel):
     counts: dict[str, int]
     unknown_codes: dict[str, int] = Field(description="Códigos sin regla y cuántos tags los usan")
     warnings: list[str] = Field(default_factory=list)
+    reader: str = Field(default="text", description="Lector usado: text o vision")
+    low_confidence: int = Field(default=0, description="Filas con confianza < 0,5")
 
 
 def _plant_ids(plant: Plant) -> set[str]:
@@ -64,6 +78,7 @@ def preview(
     rules: list[ImportRule],
     plant: Plant,
     template: TemplateLookup,
+    reader: str = "text",
 ) -> ImportPreview:
     warnings = list(extracted.warnings)
     raw = extracted.tags
@@ -87,7 +102,11 @@ def preview(
             code=code,
             status="new",
             selected=True,
+            page=r.page,
+            hint=r.hint,
         )
+        factor = _NO_RULE_FACTOR if rule is None else _RULE_FACTOR[rule.match]
+        item.confidence = round(max(0.0, min(r.confidence, 1.0)) * factor, 2)
         if rule is not None:
             item.rule_code = rule.code
             item.action = rule.action
@@ -114,9 +133,13 @@ def preview(
             )
         if cid is not None:
             seen.add(cid.lower())
-        item.selected = item.status == "new"
+        item.selected = item.status == "new" and item.confidence >= LOW_CONFIDENCE
         if cid is not None and cid != tag and item.status == "new":
             item.message = f"Id ajustado a {cid}"
+        if item.status == "new" and not item.selected:
+            item.message = (item.message + ". " if item.message else "") + (
+                "Confianza baja: revísalo antes de crearlo"
+            )
         items.append(item)
     counts = Counter(i.status for i in items)
     return ImportPreview(
@@ -129,6 +152,8 @@ def preview(
         },
         unknown_codes=dict(sorted(unknown.items(), key=lambda kv: (-kv[1], kv[0]))),
         warnings=warnings,
+        reader=reader,
+        low_confidence=sum(1 for i in items if i.confidence < LOW_CONFIDENCE),
     )
 
 

@@ -17,6 +17,7 @@ MAPPING_FILE = "mapping.json"
 PLC_FILE = "plc.json"
 S7_SYMBOLS_FILE = "s7_symbols.json"
 IMPORT_RULES_FILE = "import_rules.json"
+VISION_SETTINGS_FILE = "vision_settings.json"
 
 
 class PersistenceError(Exception):

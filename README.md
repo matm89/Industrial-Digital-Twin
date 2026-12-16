@@ -232,6 +232,8 @@ Industrial-Digital-Twin/
 | 🖥️ Frontend        | Sensores de operador/conexión y sensores sin equipo desde UI  | 🔜 Planificado |
 | 📡 Comunicación    | Telemetría por WebSocket (hoy sondeo cada 0,5 s)              | 🔜 Planificado |
 | 📐 Importador      | Equipos desde listado/P&ID (xlsx, csv, DXF, texto) con reglas  | ✅ v0.22.0      |
+| 📐 Lector P&ID      | PDF vectorial (tags ISA, burbujas, confianza) + IA opcional    | ✅ v0.23.0      |
+| 🖥️ Vista SCADA     | P&ID de fondo sin texto, equipos 2D con estado y órdenes PLC  | ✅ v0.24.0      |
 | 📐 Importador      | Conexiones del P&ID (líneas, derivaciones en T)                | 🔜 Planificado |
 | 📦 Empaquetado     | `.exe` / Linux con autoactualización                          | ✅ Hecho       |
 | 🔏 Empaquetado     | Firma de código del `.exe` (evita el aviso de SmartScreen)    | 🔜 Planificado |

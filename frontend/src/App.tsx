@@ -3,6 +3,7 @@ import { api } from "./api";
 import { EquipmentPage } from "./pages/Equipment";
 import { MappingPage } from "./pages/Mapping";
 import { PlcPage } from "./pages/Plc";
+import { ScadaPage } from "./pages/Scada";
 import { SimulationPage } from "./pages/Simulation";
 import type { VersionInfo } from "./types";
 
@@ -13,6 +14,7 @@ const ROUTES = [
   { id: "mapping", label: "Mapping PLC", page: <MappingPage /> },
   { id: "plc", label: "Conexión PLC", page: <PlcPage /> },
   { id: "simulacion", label: "Simulación", page: <SimulationPage /> },
+  { id: "scada", label: "Vista SCADA", page: <ScadaPage /> },
 ] as const;
 
 // Los exploradores OPC UA y S7 viven dentro de Mapping PLC (#/mapping/opcua, #/mapping/s7);

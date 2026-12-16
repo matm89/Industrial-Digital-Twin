@@ -4,6 +4,54 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
+## [0.24.0] - 2026-12-16
+
+### Añadido
+- **Vista SCADA del P&ID** (pestaña nueva «Vista SCADA»): el P&ID queda de fondo y encima se
+  dibujan en 2D los equipos simulados (depósitos, válvulas, motores, compresores, sensores) con
+  colores según su estado (abierta/en marcha, cerrada/parada, en movimiento, alarma, fallo,
+  medida mala), sus valores simulados y, en azul, la **orden que les manda el PLC** (`PLC ▸
+  open_cmd = 1`). Pulsando un equipo se ven todas sus variables y órdenes. Doc 33.
+- **Sin IA para PDF del CAD**: el fondo se renderiza **sin los objetos de texto** del PDF
+  (también dentro de bloques) y cada equipo se coloca solo encima de su tag (ID = tag; también
+  sin guiones). Modo **Interactivo** (fondo atenuado y sin texto) y **Editar** (fondo con texto,
+  arrastrar símbolos, colocar los que falten, tamaño, ocultar). Varias páginas, zoom y tamaño de
+  símbolos. Todo se guarda en `<data_dir>/synoptic/`.
+- **IA opcional** para planos escaneados o en imagen: «Ubicar con IA» pide a Claude la posición
+  de los equipos sin colocar (mismos ajustes y API key que el lector de P&ID). En la parte
+  superior de la pestaña, «Cómo configurar la IA» con los pasos y los ajustes.
+- API `/api/v1/synoptic` (vista, `POST /drawing`, `POST /page`, `GET /background?text=`,
+  `PUT/DELETE /placements/{id}`, `PUT /settings`, `POST /locate`, `DELETE`).
+
+### Cambiado
+- Los ajustes del lector con IA son un componente compartido (`AiSettings.tsx`) entre el
+  importador de equipos y la vista SCADA; «Guardar ajustes» pasa dentro de la pestaña.
+
+## [0.23.0] - 2026-12-08
+
+### Añadido
+- **Lector de P&ID en PDF** en «Importar equipos»: lee el texto del PDF vectorial con su posición
+  (sin red ni copiar y pegar), detecta tags ISA (`03-XV-101`, `FT101`), une las burbujas de
+  instrumento con letras y número en dos líneas (`FT` + `101` → `FT-101`), descarta números de
+  línea y baja la confianza de los textos del cajetín. Nueva dependencia `pypdfium2`
+  (Apache-2.0/BSD). Doc 32.
+- **Confianza en la vista previa**: cada fila muestra confianza alta/media/baja (lectura del tag ×
+  encaje de la regla), la pista del lector y la página. Las filas con confianza baja salen
+  desmarcadas; nuevo filtro «Solo confianza baja».
+- **Lector opcional con IA** para PDF escaneados e imágenes (botón «Leer con IA» y pestaña
+  «Lector con IA»): **desactivado por defecto**, con la API key de Anthropic del usuario guardada
+  en el almacén de credenciales del sistema. Divide cada página en zonas, usa Claude
+  (`claude-opus-5-5` por defecto) con salida estructurada y propone tag, símbolo y servicio; la
+  confianza de la IA se limita al 90 %. Extra opcional `ai` (`anthropic`), incluido en el
+  ejecutable.
+- Interfaz de lectores intercambiables (`TagReader`) para añadir otros formatos (DEXPI, OCR…).
+- Guía «Cómo configurar» de Equipos: apartado **Lector P&ID con IA**; ayuda del importador
+  actualizada (PDF, confianza).
+
+### Cambiado
+- Los PDF ya no piden copiar el texto: se leen directamente. Las imágenes y los PDF sin texto
+  sugieren el lector con IA.
+
 ## [0.22.2] - 2026-12-08
 
 ### Añadido
