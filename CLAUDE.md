@@ -3,8 +3,9 @@
 ## Misión
 
 Desarrollar un gemelo digital industrial modular para simular un banco
-de proceso formado por depósitos, bombas, válvulas, tuberías, presión y
-caudal, e intercambiar señales con un PLC Siemens S7-1500.
+de proceso formado por depósitos de agua y gas, válvulas, motores,
+compresores, presión y caudal, e intercambiar señales con un PLC Siemens
+S7-1500.
 
 ## Principios no negociables
 
@@ -16,8 +17,8 @@ caudal, e intercambiar señales con un PLC Siemens S7-1500.
 4.  El PLC conserva la lógica de control, secuencias, enclavamientos y
     seguridad. El gemelo digital simula el proceso y proporciona
     medidas/estados al PLC.
-5.  Los conectores OPC UA y S7 directo deben implementar una interfaz
-    común y ser intercambiables.
+5.  Los conectores OPC UA, S7 directo y PLCSIM Advanced deben
+    implementar una interfaz común y ser intercambiables.
 6.  No acoplar el núcleo a Siemens, FastAPI, React ni a un protocolo
     concreto.
 7.  No inventar tags, direcciones, unidades ni escalados: deben proceder
@@ -31,25 +32,27 @@ caudal, e intercambiar señales con un PLC Siemens S7-1500.
 ## Arquitectura acordada
 
 -   Backend: Python, FastAPI, Pydantic.
--   Simulación: Python + NumPy; motor determinista y desacoplado del
+-   Simulación: Python puro; motor determinista y desacoplado del
     transporte.
 -   OPC UA: `asyncua`.
--   Acceso S7 directo a DB: `python-snap7` (validar versión/API
-    instalada antes de implementarlo).
+-   Acceso S7 directo a DB: `python-snap7`.
+-   S7-PLCSIM Advanced: `pythonnet`, por nombre simbólico (solo Windows).
+-   P&ID: `pypdfium2`; lector con IA opcional (`anthropic`), desactivado
+    por defecto.
 -   Frontend: React + TypeScript, formularios sencillos.
 -   PLC objetivo: Siemens S7-1500; entorno de pruebas compatible con
     S7-PLCSIM Advanced.
 -   SCADA: WinCC Unified, conectado al PLC. No sustituir WinCC Unified
     por el frontend.
--   Orden de implementación de conectividad: OPC UA primero; S7 directo
-    después.
 -   Los DB de intercambio del PLC deben ser accesibles externamente.
     Para acceso S7 directo, revisar optimización de bloques, protección
     de acceso y configuración de comunicación en TIA Portal.
 
 ## Responsabilidades por capa
 
-### simulation/core
+Rutas relativas a `backend/app/`, salvo el frontend.
+
+### sim
 
 -   Estado del proceso, reloj de simulación, paso temporal y ciclo de
     actualización.
@@ -57,16 +60,19 @@ caudal, e intercambiar señales con un PLC Siemens S7-1500.
 -   Determinismo y posibilidad de pausar, reanudar y resetear.
 -   Sin dependencias de red ni de PLC.
 
-### simulation/components
+### domain
 
--   Modelos de Tank, Pump, Valve, Pipe y sensores.
+-   Modelos `WaterTank`, `GasTank`, `Valve`, `Motor`, `Compressor` y
+    sensores; catálogo y plantillas.
 -   Parámetros y límites validados.
 -   Entradas de mando y salidas medidas.
 
-### connectors
+### plc
 
--   Contrato `PLCConnector`.
--   Implementaciones OPC UA y S7.
+-   Contrato `PlcPort` (`link.py`); base común `ReconnectingAdapter`.
+-   Implementaciones OPC UA, S7 y PLCSIM Advanced; exploradores OPC UA y
+    S7.
+-   Enlace en hilo propio: el simulador nunca espera a la red.
 -   Reconexión, timeout, estado de conexión, calidad y errores.
 -   Conversión de tipos y transporte, sin lógica física.
 
@@ -77,7 +83,12 @@ caudal, e intercambiar señales con un PLC Siemens S7-1500.
 -   Validación de mapping y perfiles de PLC.
 -   No codificar offsets o nombres DB en los modelos físicos.
 
-### API
+### plant_import y synoptic
+
+-   Importar equipos desde listados, DXF, texto o P&ID en PDF.
+-   Vista SCADA: P&ID de fondo y posición de los equipos.
+
+### api
 
 -   Configuración del proyecto y del proceso.
 -   Ciclo de vida de simulación.
@@ -85,11 +96,11 @@ caudal, e intercambiar señales con un PLC Siemens S7-1500.
 -   Gestión de conectores y mappings.
 -   Validación con Pydantic y OpenAPI.
 
-### frontend
+### frontend (`frontend/src/`)
 
 -   Formularios para equipos, parámetros, conexiones y mappings.
 -   Panel de estado y diagnóstico.
--   Controles de simulación.
+-   Controles de simulación y Vista SCADA.
 -   No implementar cálculos hidráulicos ni lógica de control PLC.
 
 ## Reglas de desarrollo
@@ -125,12 +136,15 @@ caudal, e intercambiar señales con un PLC Siemens S7-1500.
 2.  Identificar el objetivo y criterios de aceptación.
 3.  Proponer los archivos que se crearán/modificarán.
 4.  Implementar sin saltarse las capas.
-5.  Ejecutar pruebas y resumir resultados.
+5.  Ejecutar pruebas y resumir resultados. En `backend/`:
+    `ruff check .`, `ruff format --check .`, `mypy app` y `pytest`. En
+    `frontend/`: `npm run build` (incluye tipos).
 6.  Indicar limitaciones y próximos pasos.
 
-## Fuera de alcance inicial
+## Fuera de alcance
 
--   Editor gráfico P&ID.
+-   Editor gráfico P&ID. Los planos se importan y se muestran de fondo,
+    no se dibujan.
 -   Sustituir WinCC Unified por un SCADA propio.
 -   Integración MQTT/Node-RED.
 -   Modelado CFD o simulación de alta fidelidad.
