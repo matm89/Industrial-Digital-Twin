@@ -2,7 +2,32 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado semántico.
 
-## [Sin publicar]
+## [0.25.0] - 2026-12-22
+
+### Añadido
+- **Duplicar equipos** («Duplicar…» en la ficha de Equipos): crea un equipo parecido con los mismos
+  parámetros y un ID nuevo, propuesto y editable. Los sensores del equipo se pueden copiar a la vez,
+  cada uno con su ID. Sirve también para entradas analógicas y digitales. No copia conexiones,
+  mapping al PLC, posición en la Vista SCADA, fallos ni forzados. API `POST /api/v1/plant/duplicate`.
+  Doc 34.
+- **Eliminar equipos con la tecla Supr**: borra, con confirmación, los equipos seleccionados en la
+  lista. Ctrl + clic y Mayús + clic seleccionan varios. Supr no actúa mientras se escribe en un
+  campo ni con un diálogo abierto. Si alguno tiene conexiones o sensores, se eliminan los demás
+  y se indica cuál no y por qué.
+- **Entrada digital de planta** en Equipos: «+» → «Entrada digital» da de alta un bit con su propio
+  estado, sin medir ningún equipo: **genérica** (tipo nuevo `DI`), pulsador, selector o seta de
+  emergencia. Su ficha tiene Parámetros (estado inicial, contacto NA/NC), PLC, Simulación y Señales;
+  en marcha se pone a 1 o a 0 en «Forzados y fallos de sensores». Doc 24.
+- Importar equipos: las reglas y la vista previa admiten «Entrada digital de planta» como destino.
+- API `POST /api/v1/plant/digital-inputs` (`{id, kind?, name?}`), `plant_input` en
+  `/plant/digital-sensor-kinds`, acción `digital_input` en las reglas de importación.
+- **Buscador en la Vista SCADA**: busca equipos por tag o nombre (también sin guiones). Un equipo
+  colocado se centra y se marca en el plano con zoom; uno sin colocar pasa a Editar para
+  colocarlo, con atajos para ponerlo sobre un texto parecido del plano (mismo número de lazo).
+  Encuentra también los textos del plano que no son equipos. La API devuelve `free_tags`.
+
+### Cambiado
+- `asyncua` queda fijada por debajo de la 3 (`>=2.1,<3`): con la 3.0.0 fallan los tests de OPC UA.
 
 ## [0.24.0] - 2026-12-16
 

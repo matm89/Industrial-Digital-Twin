@@ -233,6 +233,7 @@ def test_apply_creates_all_or_nothing(client: TestClient) -> None:
         "created": ["03-XV-101", "HPS-01", "PT-1"],
         "components": 2,
         "analog_inputs": 1,
+        "digital_inputs": 0,
     }
     plant = client.get("/api/v1/plant").json()
     xv = next(c for c in plant["components"] if c["id"] == "03-XV-101")

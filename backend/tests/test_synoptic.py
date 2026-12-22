@@ -240,6 +240,8 @@ def test_load_drawing_places_equipment_on_its_tags(client: TestClient) -> None:
     assert items["XV102"]["subkind"] == "proportional"
     assert {t["target"] for t in v["unplaced"]} == {"XV-101", "LT-01"}
     assert v["unknown_tags"] == ["P-999"]
+    (free,) = v["free_tags"]  # para colocar a mano desde el buscador
+    assert free["tag"] == "P-999" and 0.55 < free["x"] < 0.65
     clean = client.get("/api/v1/synoptic/background")
     with_text = client.get("/api/v1/synoptic/background?text=true")
     assert clean.headers["content-type"] == "image/png"

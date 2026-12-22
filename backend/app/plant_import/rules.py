@@ -3,8 +3,9 @@
 Un tag de P&ID o de listado de equipos lleva un **código de letras** (``XV``, ``HPS``, ``FCV``…)
 rodeado de números de área/lazo: ``03-XV-101``, ``XV101``, ``HPS-01``. Cada regla asocia un código
 con una plantilla de componente (y sus parámetros fijos, p. ej. el fluido), con un tipo de
-entrada analógica de planta o con «no importar». Las reglas son del usuario: se editan en la app y
-se guardan en ``import_rules.json``. Los valores por defecto son solo un punto de partida.
+entrada analógica o digital de planta o con «no importar». Las reglas son del usuario: se editan
+en la app y se guardan en ``import_rules.json``. Los valores por defecto son solo un punto de
+partida.
 
 Sin red ni PLC: solo texto.
 """
@@ -15,9 +16,10 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.domain.components import ID_PATTERN
+from app.domain.digital import KIND_INFO as DIGITAL_KIND_INFO
 from app.domain.sensors import KIND_INFO
 
-Action = Literal["template", "analog_input", "ignore"]
+Action = Literal["template", "analog_input", "digital_input", "ignore"]
 MatchMode = Literal["exact", "prefix", "contains"]
 MAX_RULES = 300
 _ID_RE = re.compile(ID_PATTERN)
@@ -41,6 +43,7 @@ class ImportRule(BaseModel):
     action: Action = "template"
     template_id: str | None = Field(default=None, description="Plantilla si action=template")
     analog_kind: str | None = Field(default=None, description="Tipo (PT, TT…) si analog_input")
+    digital_kind: str | None = Field(default=None, description="Tipo (DI, PB…) si digital_input")
     overrides: dict[str, Any] = Field(
         default_factory=dict, description="Parámetros fijos de la plantilla (fluido, gas…)"
     )
@@ -57,6 +60,7 @@ class ImportRule(BaseModel):
             if not self.template_id:
                 raise ValueError(f"{self.code}: falta la plantilla")
             self.analog_kind = None
+            self.digital_kind = None
         elif self.action == "analog_input":
             info = KIND_INFO.get(self.analog_kind or "")
             if info is None or info.default_range is None:
@@ -64,10 +68,21 @@ class ImportRule(BaseModel):
                     f"{self.code}: {self.analog_kind!r} no es un tipo de entrada analógica"
                 )
             self.template_id = None
+            self.digital_kind = None
+            self.overrides = {}
+        elif self.action == "digital_input":
+            digital = DIGITAL_KIND_INFO.get(self.digital_kind or "")
+            if digital is None or digital.variable is not None:
+                raise ValueError(
+                    f"{self.code}: {self.digital_kind!r} no es un tipo de entrada digital"
+                )
+            self.template_id = None
+            self.analog_kind = None
             self.overrides = {}
         else:
             self.template_id = None
             self.analog_kind = None
+            self.digital_kind = None
             self.overrides = {}
         return self
 

@@ -103,6 +103,22 @@ propios valores en el mapping de su señal:
 
 ## Entradas digitales
 
+### Entradas digitales de planta
+
+Como las analógicas, no tienen `target`: son un componente en sí, con su propio estado. Aparecen en
+la lista de Equipos con el tipo «Entrada digital» y se crean con «+» → «Entrada digital» → ID, tipo y
+nombre (`POST /api/v1/plant/digital-inputs`, `{id, kind?, name?}`; `kind` es `DI` por defecto).
+
+| Tipo | Uso | Contacto por defecto |
+|---|---|---|
+| `DI` | genérica: permiso externo, contacto de puerta, confirmación… | NA |
+| `PB` / `SS` | pulsador / selector | NA |
+| `ES` | seta de emergencia | NC |
+
+El bit que lee el PLC sale de `initial_state` pasado por el contacto NA/NC y el fallo de línea. En
+marcha se cambia forzando la entrada (`PUT /simulation/forcings/digital/{id}`). Los interruptores de
+proceso (`PSH`, `LSL`…) no se admiten aquí: necesitan medir un equipo.
+
 ### Flujostatos y presostatos
 
 | Tipo | Objetivo | Variable vigilada |

@@ -6,7 +6,8 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from app.api.catalog import Templates
 from app.domain.components import ID_PATTERN, Component
 from app.domain.digital import KIND_INFO as DIGITAL_KIND_INFO
-from app.domain.digital import DigitalSensor
+from app.domain.digital import DigitalSensor, digital_plant_input
+from app.domain.duplicate import DuplicateError, DuplicateRequest, duplicate
 from app.domain.plant import (
     PROCESS_VARIABLES,
     Connection,
@@ -107,6 +108,29 @@ def create_component_from_template(
         raise ApiError(422, "override_not_allowed", str(exc)) from exc
     store.add_component(component)
     return component
+
+
+_DUPLICATE_STATUS = {"source_not_found": 404, "id_exists": 409}
+
+
+@router.post(
+    "/duplicate",
+    response_model=Plant,
+    status_code=201,
+    summary="Duplica un equipo (y los sensores elegidos) o una entrada de planta con ids nuevos",
+)
+def duplicate_equipment(body: DuplicateRequest, store: Store) -> Plant:
+    """Copia la configuración. No copia conexiones, mapping al PLC, fallos ni forzados."""
+    try:
+        candidate = duplicate(store.get(), body)
+    except DuplicateError as exc:
+        raise ApiError(_DUPLICATE_STATUS.get(exc.code, 422), exc.code, str(exc)) from exc
+    blocking = blocking_issues(validate_plant(candidate))
+    if blocking:
+        raise ApiError(
+            422, "duplicate_invalid", "Duplicado no válido", [i.model_dump() for i in blocking]
+        )
+    return store.replace(candidate)
 
 
 @router.get("/components/{component_id}", response_model=Component)
@@ -318,6 +342,7 @@ def digital_sensor_kinds() -> dict[str, dict[str, object]]:
             "trips_when": None if v.variable is None else ("above" if v.high else "below"),
             "default_contact": v.default_contact,
             "operator": v.variable is None,
+            "plant_input": v.variable is None,
         }
         for k, v in DIGITAL_KIND_INFO.items()
     }
@@ -349,6 +374,34 @@ def create_digital_sensor(sensor: DigitalSensor, store: Store) -> DigitalSensor:
     _check_digital(store, sensor)
     store.add_digital_sensor(sensor)
     return sensor
+
+
+class NewDigitalInput(BaseModel):
+    """Alta de una entrada digital de planta: como los demás componentes, id, tipo y nombre."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(pattern=ID_PATTERN)
+    kind: str = "DI"
+    name: str | None = Field(default=None, max_length=80)
+
+
+@router.post(
+    "/digital-inputs",
+    response_model=DigitalSensor,
+    status_code=201,
+    summary="Crear una entrada digital de planta (sin equipo medido, en reposo)",
+)
+def create_digital_input(body: NewDigitalInput, store: Store) -> DigitalSensor:
+    if body.kind not in DIGITAL_KIND_INFO:
+        raise ApiError(422, "unknown_kind", f"Tipo de entrada digital desconocido: {body.kind}")
+    if any(c.id == body.id for c in store.get().components):
+        raise ApiError(409, "component_exists", f"Ya existe un equipo con id {body.id}")
+    try:
+        sensor = digital_plant_input(body.id, body.kind, (body.name or "").strip() or None)
+    except ValueError as exc:
+        raise ApiError(422, "not_a_plant_input", str(exc)) from exc
+    return create_digital_sensor(sensor, store)
 
 
 @router.get("/digital-sensors/{sensor_id}", response_model=DigitalSensor)

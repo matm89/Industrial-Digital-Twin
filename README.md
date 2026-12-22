@@ -203,7 +203,7 @@ python -m app.plc.probe --help     # s7 | opcua | plcsim; nunca escribe
 
 | Pantalla          | Qué permite                                                                                  |
 | ----------------- | -------------------------------------------------------------------------------------------- |
-| **Equipos**       | Maestro–detalle de equipos y entradas analógicas: señales, parámetros, PLC, sensores y conexiones; importar desde listado o P&ID |
+| **Equipos**       | Maestro–detalle de equipos y entradas analógicas y digitales: señales, parámetros, PLC, sensores y conexiones; duplicar un equipo; importar desde listado o P&ID |
 | **Mapping PLC**   | Revisar señales mapeadas y sin mapear; editar la dirección de cada señal; exploradores OPC UA y S7 |
 | **Conexión PLC**  | Configurar S7comm, OPC UA (con certificados) o PLCSIM, conectar/desconectar y habilitar escritura con confirmación |
 | **Simulación**    | Controlar la simulación, órdenes manuales, señales al PLC, eventos, forzados y fallos        |

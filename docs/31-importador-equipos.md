@@ -15,7 +15,8 @@ editables por el usuario.
   entero en mayúsculas (gana el texto más largo). Su texto admite letras, números, `-` y `_`
   (hasta 20), p. ej. `H2` o `-HP-`; las exactas y de prefijo son solo letras (hasta 10).
 - Destino: una **plantilla** (integrada o propia, con parámetros fijos como el fluido o el gas),
-  una **entrada analógica de planta** (PT, TT…) o **no importar**.
+  una **entrada analógica de planta** (PT, TT…), una **entrada digital de planta** (genérica,
+  pulsador, selector o seta) o **no importar**.
 - Se guardan en `<data_dir>/import_rules.json` (`schema_version: 1`). Sin fichero se usan las de
   partida (`DEFAULT_RULES`). Al guardar, el backend comprueba que cada plantilla existe y que sus
   parámetros fijos producen un componente válido.

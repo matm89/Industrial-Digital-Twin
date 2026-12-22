@@ -17,6 +17,13 @@ type Obj = Record<string, Json | undefined>;
 /** Campos de cada tipo de sensor que tienen sentido para el equipo y el modo elegidos. */
 function visibleKeys(digital: boolean, kind: string, comp: Component | undefined, d: Draft): string[] {
   const pressureOnCompressor = comp?.kind === "compressor" && ["PT", "PSH", "PSL"].includes(kind);
+  if (digital && !comp) {
+    return [
+      "id", "name", "tag", "kind", "initial_state", "contact", "mode",
+      ...(d.mode === "forced" ? ["forced_value"] : []),
+      "fault", "line_fault",
+    ];
+  }
   if (digital) {
     return [
       "id", "name", "tag", "kind",
@@ -46,7 +53,7 @@ function fluidOf(c: Component | undefined): string | undefined {
 }
 
 export function SensorDialog(props: {
-  /** Equipo medido; sin él es una entrada analógica de planta con valor de proceso simulado. */
+  /** Equipo medido; sin él es una entrada de planta (analógica con valor simulado o digital con estado propio). */
   component?: Component;
   existing?: { digital: boolean; sensor: Obj };
   schemas: Schemas;
@@ -79,8 +86,8 @@ export function SensorDialog(props: {
     if (!kinds) return [];
     const fluid = fluidOf(comp);
     return Object.entries(digital ? kinds.d : kinds.a)
-      // Sin equipo: cualquier transmisor salvo UT (necesita la altura del depósito medido).
-      .filter(([k, i]) => (comp ? i.targets.includes(comp.kind) : k !== "UT"))
+      // Sin equipo: solo los tipos que admiten ser entrada de planta (UT o un presostato no).
+      .filter(([, i]) => (comp ? i.targets.includes(comp.kind) : i.plant_input))
       .filter(([, i]) => !i.fluids || !fluid || i.fluids.includes(fluid))
       .map(([k]) => k);
   }, [kinds, digital, comp]);
@@ -187,7 +194,7 @@ export function SensorDialog(props: {
     <Modal
       title={
         existing
-          ? `${comp ? "Sensor" : "Entrada analógica"} ${String(existing.sensor.id)}`
+          ? `${comp ? "Sensor" : existing.digital ? "Entrada digital" : "Entrada analógica"} ${String(existing.sensor.id)}`
           : `Nuevo sensor en ${comp?.id ?? ""}`
       }
       onClose={props.onClose}

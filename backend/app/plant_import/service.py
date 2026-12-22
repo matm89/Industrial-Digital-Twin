@@ -13,6 +13,8 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.domain.components import ID_PATTERN
+from app.domain.digital import KIND_INFO as DIGITAL_KIND_INFO
+from app.domain.digital import digital_plant_input
 from app.domain.plant import Plant, blocking_issues, validate_plant
 from app.domain.sensors import KIND_INFO, plant_input
 from app.domain.templates import ComponentTemplate, instantiate
@@ -38,6 +40,7 @@ class PreviewItem(BaseModel):
     action: Action | None = None
     template_id: str | None = None
     analog_kind: str | None = None
+    digital_kind: str | None = None
     overrides: dict[str, Any] = Field(default_factory=dict)
     status: Status
     message: str = ""
@@ -112,6 +115,7 @@ def preview(
             item.action = rule.action
             item.template_id = rule.template_id
             item.analog_kind = rule.analog_kind
+            item.digital_kind = rule.digital_kind
             item.overrides = dict(rule.overrides)
         if cid is None:
             item.status, item.message = "invalid", "El tag no sirve como identificador"
@@ -162,9 +166,10 @@ class ApplyItem(BaseModel):
 
     id: str = Field(pattern=ID_PATTERN)
     name: str = Field(min_length=1, max_length=80)
-    action: Literal["template", "analog_input"]
+    action: Literal["template", "analog_input", "digital_input"]
     template_id: str | None = None
     analog_kind: str | None = None
+    digital_kind: str | None = None
     overrides: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -178,6 +183,7 @@ class ApplyResult(BaseModel):
     created: list[str]
     components: int
     analog_inputs: int
+    digital_inputs: int
 
 
 class ImportApplyError(Exception):
@@ -194,7 +200,7 @@ def apply(
     taken = {i.lower() for i in _plant_ids(plant)}
     errors: list[dict[str, str]] = []
     created: list[str] = []
-    n_comp = n_ai = 0
+    n_comp = n_ai = n_di = 0
     for it in items:
 
         def fail(message: str, it: ApplyItem = it) -> None:
@@ -219,6 +225,17 @@ def apply(
                 continue
             candidate.components.append(component)
             n_comp += 1
+        elif it.action == "digital_input":
+            kind = it.digital_kind or ""
+            if kind not in DIGITAL_KIND_INFO:
+                fail(f"Tipo de entrada digital desconocido: {kind}")
+                continue
+            try:
+                candidate.digital_sensors.append(digital_plant_input(it.id, kind, it.name))
+            except ValueError as exc:
+                fail(str(exc))
+                continue
+            n_di += 1
         else:
             kind = it.analog_kind or ""
             if kind not in KIND_INFO:
@@ -236,7 +253,9 @@ def apply(
             errors.append({"id": issue.path, "message": issue.message})
     if errors:
         raise ImportApplyError(errors)
-    return candidate, ApplyResult(created=created, components=n_comp, analog_inputs=n_ai)
+    return candidate, ApplyResult(
+        created=created, components=n_comp, analog_inputs=n_ai, digital_inputs=n_di
+    )
 
 
 __all__ = [

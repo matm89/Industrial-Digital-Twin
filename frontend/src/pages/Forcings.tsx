@@ -175,7 +175,7 @@ export function ForcingsPanel({ loaded, data }: { loaded: boolean; data: SimSign
                 return (
                   <tr key={s.id} className={s.altered ? "altered" : ""}>
                     <td className="mono" title={s.name}>{s.tag ?? s.id}</td>
-                    <td className="c">{s.kind}{s.is_operator ? " (operador)" : ""}</td>
+                    <td className="c">{s.kind}{s.is_operator && s.kind !== "DI" ? " (operador)" : ""}</td>
                     <td className="c" title="condición real del proceso → bit que lee el PLC">
                       {s.is_operator ? "" : `${fmt(reading?.process_condition)} → `}
                       {fmt(reading?.value)}
@@ -189,7 +189,7 @@ export function ForcingsPanel({ loaded, data }: { loaded: boolean; data: SimSign
                           )
                         }
                       >
-                        <option value="process">proceso</option>
+                        <option value="process">{s.is_operator ? "sin forzar (estado inicial)" : "proceso"}</option>
                         <option value="1">forzado a 1 (disparo/pulsado)</option>
                         <option value="0">forzado a 0</option>
                       </select>

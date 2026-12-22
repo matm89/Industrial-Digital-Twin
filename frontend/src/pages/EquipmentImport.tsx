@@ -19,7 +19,7 @@ import type {
 type Tab = "import" | "rules" | "ai" | "help";
 type Source = { file: { name: string; content_base64: string } } | { text: string };
 type Show = "all" | "create" | "problems" | "low";
-/** Destino de un tag: "t:<plantilla>", "a:<tipo de entrada analógica>", "ignore" o "" (sin tipo). */
+/** Destino de un tag: "t:<plantilla>", "a:<tipo de entrada analógica>", "d:<tipo de entrada digital>", "ignore" o "" (sin tipo). */
 type Target = string;
 
 const TABS: { id: Tab; label: string }[] = [
@@ -68,15 +68,19 @@ async function toBase64(file: File): Promise<string> {
   return btoa(binary);
 }
 
-function ruleTarget(r: Pick<ImportRule, "action" | "template_id" | "analog_kind">): Target {
+function ruleTarget(r: Pick<ImportRule, "action" | "template_id" | "analog_kind" | "digital_kind">): Target {
   if (r.action === "ignore") return "ignore";
   if (r.action === "analog_input") return r.analog_kind ? `a:${r.analog_kind}` : "";
+  if (r.action === "digital_input") return r.digital_kind ? `d:${r.digital_kind}` : "";
   return r.template_id ? `t:${r.template_id}` : "";
 }
 
 function itemTarget(i: ImportPreviewItem): Target {
   return i.action ? ruleTarget({ ...i, action: i.action }) : "";
 }
+
+/** La fila da de alta algo (un equipo o una entrada de planta). */
+const creates = (r: ImportPreviewItem) => r.action !== null && r.action !== "ignore";
 
 function errorText(e: unknown): string {
   if (e instanceof ApiError && Array.isArray(e.details)) {
@@ -88,7 +92,7 @@ function errorText(e: unknown): string {
   return describeError(e);
 }
 
-function TargetOptions(props: { templates: Template[]; aiKinds: string[]; withIgnore: boolean }) {
+function TargetOptions(props: { templates: Template[]; aiKinds: string[]; diKinds: string[]; withIgnore: boolean }) {
   return (
     <>
       <optgroup label="Plantillas de equipo">
@@ -101,6 +105,11 @@ function TargetOptions(props: { templates: Template[]; aiKinds: string[]; withIg
           <option key={k} value={`a:${k}`}>{optionLabel("kind", k)}</option>
         ))}
       </optgroup>
+      <optgroup label="Entrada digital de planta">
+        {props.diKinds.map((k) => (
+          <option key={k} value={`d:${k}`}>{optionLabel("kind", k)}</option>
+        ))}
+      </optgroup>
       {props.withIgnore && <option value="ignore">No importar</option>}
     </>
   );
@@ -110,6 +119,7 @@ export function EquipmentImportDialog(props: { onClose: () => void; onDone: () =
   const [tab, setTab] = useState<Tab>("import");
   const [templates, setTemplates] = useState<Template[]>([]);
   const [aiKinds, setAiKinds] = useState<string[]>([]);
+  const [diKinds, setDiKinds] = useState<string[]>([]);
   const [fluids, setFluids] = useState<string[]>([]);
   const [gases, setGases] = useState<string[]>([]);
   const [rules, setRules] = useState<ImportRule[]>([]);
@@ -131,6 +141,9 @@ export function EquipmentImportDialog(props: { onClose: () => void; onDone: () =
     api.templates().then(setTemplates).catch((e) => setError(describeError(e)));
     api.sensorKinds()
       .then((k) => setAiKinds(Object.entries(k).filter(([, i]) => i.plant_input).map(([kind]) => kind)))
+      .catch((e) => setError(describeError(e)));
+    api.digitalSensorKinds()
+      .then((k) => setDiKinds(Object.entries(k).filter(([, i]) => i.plant_input).map(([kind]) => kind)))
       .catch((e) => setError(describeError(e)));
     api.importRules().then((r) => setRules(r.rules)).catch((e) => setError(describeError(e)));
     api.visionStatus().then(setVision).catch((e) => setError(describeError(e)));
@@ -181,11 +194,15 @@ export function EquipmentImportDialog(props: { onClose: () => void; onDone: () =
   function changeTarget(index: number, target: Target) {
     const row = rows[index];
     if (target === "" || target === "ignore") {
-      setRow(index, { action: target === "ignore" ? "ignore" : null, template_id: null, analog_kind: null, overrides: {}, selected: false });
+      setRow(index, { action: target === "ignore" ? "ignore" : null, template_id: null, analog_kind: null, digital_kind: null, overrides: {}, selected: false });
       return;
     }
     if (target.startsWith("a:")) {
-      setRow(index, { action: "analog_input", analog_kind: target.slice(2), template_id: null, overrides: {}, selected: !LOCKED.includes(row.status) });
+      setRow(index, { action: "analog_input", analog_kind: target.slice(2), digital_kind: null, template_id: null, overrides: {}, selected: !LOCKED.includes(row.status) });
+      return;
+    }
+    if (target.startsWith("d:")) {
+      setRow(index, { action: "digital_input", digital_kind: target.slice(2), analog_kind: null, template_id: null, overrides: {}, selected: !LOCKED.includes(row.status) });
       return;
     }
     const templateId = target.slice(2);
@@ -197,6 +214,7 @@ export function EquipmentImportDialog(props: { onClose: () => void; onDone: () =
       action: "template",
       template_id: templateId,
       analog_kind: null,
+      digital_kind: null,
       overrides: fromRule?.overrides ?? {},
       selected: !LOCKED.includes(row.status),
     });
@@ -218,14 +236,14 @@ export function EquipmentImportDialog(props: { onClose: () => void; onDone: () =
     [rows, show],
   );
   const multiPage = rows.some((r) => (r.page ?? 1) > 1);
-  const chosen = rows.filter((r) => r.selected && r.id && (r.action === "template" || r.action === "analog_input"));
+  const chosen = rows.filter((r) => r.selected && r.id && creates(r));
   const allVisibleSelected = visible.length > 0 && visible.every(({ r }) => r.selected || LOCKED.includes(r.status) || !itemTarget(r) || r.action === "ignore");
 
   function toggleAll(on: boolean) {
     const idx = new Set(visible.map(({ i }) => i));
     setRows((rs) =>
       rs.map((r, i) =>
-        idx.has(i) && !LOCKED.includes(r.status) && (r.action === "template" || r.action === "analog_input") ? { ...r, selected: on } : r,
+        idx.has(i) && !LOCKED.includes(r.status) && creates(r) ? { ...r, selected: on } : r,
       ),
     );
   }
@@ -237,16 +255,18 @@ export function EquipmentImportDialog(props: { onClose: () => void; onDone: () =
       const items: ImportApplyItem[] = chosen.map((r) => ({
         id: r.id as string,
         name: r.name.trim() || r.tag,
-        action: r.action as "template" | "analog_input",
+        action: r.action as ImportApplyItem["action"],
         template_id: r.template_id,
         analog_kind: r.analog_kind,
+        digital_kind: r.digital_kind,
         overrides: r.overrides,
       }));
       const res = await api.importApply(items);
       await props.onDone();
       const parts = [`${res.components} equipos`];
       if (res.analog_inputs) parts.push(`${res.analog_inputs} entradas analógicas`);
-      setInfo(`Creados ${parts.join(" y ")}. Están sin conectar: conéctalos desde su ficha.`);
+      if (res.digital_inputs) parts.push(`${res.digital_inputs} entradas digitales`);
+      setInfo(`Creados ${parts.join(", ")}. Están sin conectar: conéctalos desde su ficha.`);
       if (source && preview?.reader === "text") {
         const p = await api.importPreview(source);
         setPreview(p);
@@ -274,15 +294,16 @@ export function EquipmentImportDialog(props: { onClose: () => void; onDone: () =
   }
 
   function setRuleTarget(index: number, target: Target) {
-    if (target === "ignore") setRule(index, { action: "ignore", template_id: null, analog_kind: null, overrides: {} });
-    else if (target.startsWith("a:")) setRule(index, { action: "analog_input", analog_kind: target.slice(2), template_id: null, overrides: {} });
-    else setRule(index, { action: "template", template_id: target.slice(2) || null, analog_kind: null, overrides: {} });
+    if (target === "ignore") setRule(index, { action: "ignore", template_id: null, analog_kind: null, digital_kind: null, overrides: {} });
+    else if (target.startsWith("a:")) setRule(index, { action: "analog_input", analog_kind: target.slice(2), digital_kind: null, template_id: null, overrides: {} });
+    else if (target.startsWith("d:")) setRule(index, { action: "digital_input", digital_kind: target.slice(2), analog_kind: null, template_id: null, overrides: {} });
+    else setRule(index, { action: "template", template_id: target.slice(2) || null, analog_kind: null, digital_kind: null, overrides: {} });
   }
 
   function addRule(code = "") {
     setRules((rs) => [
       ...rs,
-      { code, match: "exact", action: "template", template_id: templates[0]?.id ?? null, analog_kind: null, overrides: {}, description: "" },
+      { code, match: "exact", action: "template", template_id: templates[0]?.id ?? null, analog_kind: null, digital_kind: null, overrides: {}, description: "" },
     ]);
     setRulesDirty(true);
     setTab("rules");
@@ -485,7 +506,7 @@ export function EquipmentImportDialog(props: { onClose: () => void; onDone: () =
                               <td>
                                 <select value={target} disabled={locked} onChange={(e) => changeTarget(i, e.target.value)}>
                                   <option value="">— sin tipo —</option>
-                                  <TargetOptions templates={templates} aiKinds={aiKinds} withIgnore />
+                                  <TargetOptions templates={templates} aiKinds={aiKinds} diKinds={diKinds} withIgnore />
                                 </select>
                               </td>
                               <td className="c">
@@ -558,7 +579,7 @@ export function EquipmentImportDialog(props: { onClose: () => void; onDone: () =
                         </td>
                         <td>
                           <select value={ruleTarget(r)} onChange={(e) => setRuleTarget(i, e.target.value)}>
-                            <TargetOptions templates={templates} aiKinds={aiKinds} withIgnore />
+                            <TargetOptions templates={templates} aiKinds={aiKinds} diKinds={diKinds} withIgnore />
                           </select>
                         </td>
                         <td>{fluidCell(r, i)}</td>
@@ -643,7 +664,7 @@ export function ImportHelp() {
       </ol>
       <p className="hint">
         El ID del equipo es el tag; los caracteres no permitidos (espacios, «/», «.») pasan a «-». Los instrumentos (PT, TT…) se
-        pueden importar como entradas analógicas de planta con una regla de tipo «Entrada analógica»; por defecto no hay regla para ellos.
+        pueden importar como entradas analógicas de planta y los contactos (ZS, HS…) como entradas digitales, con una regla de ese tipo; por defecto no hay regla para ellos.
       </p>
     </>
   );

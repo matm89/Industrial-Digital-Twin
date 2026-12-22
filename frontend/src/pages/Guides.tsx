@@ -19,6 +19,11 @@ function EquipmentSteps() {
           también el fluido o gas y el volumen. También puedes crear muchos a la vez con{" "}
           <b>Importar…</b> (apartado «Importar equipos»).
         </li>
+        <li>
+          Para un equipo <b>parecido</b> a otro que ya tienes, selecciónalo y pulsa <b>Duplicar…</b>: copia sus
+          parámetros y, si quieres, sus sensores, con ID nuevos que puedes cambiar. No copia las conexiones, el
+          mapping al PLC, los fallos ni los forzados.
+        </li>
         <li>Selecciona el equipo en la lista. A la derecha aparece su ficha con cuatro pestañas.</li>
         <li>
           <b>Parámetros</b>: pulsa <b>Editar parámetros</b> y ajusta volúmenes, caudales, carreras, límites…
@@ -56,6 +61,7 @@ function EquipmentLinks() {
         <li>Un equipo <b>sin ninguna conexión</b> se puede simular aislado (aviso «suelto»): útil para probar una válvula o una bomba sola con el PLC.</li>
         <li>Un equipo <b>conectado a medias</b> (algún puerto obligatorio libre) da error y la planta no se carga hasta corregirlo.</li>
         <li>Para borrar una conexión usa la <b>×</b> de su fila. Para eliminar un equipo, quita antes sus conexiones y sensores.</li>
+        <li>Para eliminar equipos, selecciónalos en la lista (<b>Ctrl</b> o <b>Mayús</b> + clic para varios) y pulsa <b>Supr</b> o «Eliminar».</li>
       </ul>
       <h4>Estado del equipo</h4>
       <ul>
@@ -87,6 +93,17 @@ function EquipmentSensors() {
         <li>
           Su ficha tiene las pestañas <b>Parámetros</b> (rango y señal), <b>PLC</b> (dirección y crudo:{" "}
           <b>Configurar PLC</b>), <b>Simulación</b> (valor o curva que sigue) y <b>Señales</b>.
+        </li>
+      </ul>
+      <h4>Entradas digitales de planta</h4>
+      <ul>
+        <li>
+          Son bits propios que no salen de ningún equipo (p. ej. un permiso externo o un contacto de puerta). Se crean con{" "}
+          <b>+</b> en la lista, eligiendo «Entrada digital» y su tipo: genérica, pulsador, selector o seta de emergencia.
+        </li>
+        <li>
+          En <b>Parámetros</b> eliges su estado inicial y el contacto (<C>NA</C> o <C>NC</C>); en <b>PLC</b>, su
+          dirección. Durante la simulación se pone a 1 o a 0 en «Forzados y fallos de sensores».
         </li>
       </ul>
       <p className="hint">
@@ -301,6 +318,12 @@ function ScadaSteps() {
         <li>
           En <b>✎ Editar</b> (fondo con texto): arrastra los símbolos para ajustar su sitio, coloca los de «Sin colocar» con{" "}
           <b>Colocar</b> y un clic en el plano, cambia su tamaño u ocúltalos. Los cambios se guardan al soltar.
+        </li>
+        <li>
+          <b>Buscador</b> (arriba a la derecha): escribe parte del tag o del nombre. Al pulsar un equipo colocado, el plano
+          se acerca y lo marca; si está sin colocar, pasa a Editar para colocarlo con un clic o directamente sobre un texto
+          parecido del plano (p. ej. <C>HV-103</C> sobre <C>HV-103A</C>). También encuentra textos del plano que no son
+          equipos. <b>Intro</b> elige el primero y <b>Esc</b> borra la búsqueda.
         </li>
         <li>
           En <b>▶ Interactivo</b>: el P&ID queda de fondo, atenuado y <b>sin texto</b>. Pulsa <b>Cargar planta</b> e{" "}

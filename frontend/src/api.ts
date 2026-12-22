@@ -83,10 +83,18 @@ export const api = {
       ...(name ? { name } : {}),
       ...(overrides ? { overrides } : {}),
     }),
+  duplicateEquipment: (body: {
+    source_id: string;
+    id: string;
+    name?: string;
+    sensors?: { source_id: string; id: string }[];
+  }) => request<Plant>("POST", "/plant/duplicate", body),
   updateComponent: (c: Component) =>
     request<Component>("PUT", `/plant/components/${encodeURIComponent(c.id)}`, c),
   addAnalogInput: (id: string, kind: string, name?: string) =>
     request<Record<string, Json>>("POST", "/plant/analog-inputs", { id, kind, ...(name ? { name } : {}) }),
+  addDigitalInput: (id: string, kind: string, name?: string) =>
+    request<Record<string, Json>>("POST", "/plant/digital-inputs", { id, kind, ...(name ? { name } : {}) }),
   sensorKinds: () => request<Record<string, SensorKindInfo>>("GET", "/plant/sensor-kinds"),
   digitalSensorKinds: () =>
     request<Record<string, SensorKindInfo>>("GET", "/plant/digital-sensor-kinds"),

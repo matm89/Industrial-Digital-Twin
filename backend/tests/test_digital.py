@@ -243,7 +243,8 @@ def test_plant_warns_when_forced_or_faulty() -> None:
 # --- API --------------------------------------------------------------------------------
 def test_api_kinds(client: TestClient) -> None:
     kinds = client.get(f"{P}/digital-sensor-kinds").json()
-    assert set(kinds) == {"PSH", "PSL", "FSH", "FSL", "LSH", "LSL", "TSH", "TSL", "PB", "SS", "ES"}
+    process = {"PSH", "PSL", "FSH", "FSL", "LSH", "LSL", "TSH", "TSL"}
+    assert set(kinds) == process | {"PB", "SS", "ES", "DI"}
     assert kinds["FSH"]["unit"] == "m3/s" and kinds["FSH"]["gas_unit"] == "kg/s"
     assert kinds["PSL"]["trips_when"] == "below" and kinds["PSH"]["trips_when"] == "above"
     assert kinds["ES"]["default_contact"] == "NC" and kinds["PB"]["operator"] is True

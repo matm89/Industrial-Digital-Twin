@@ -1,5 +1,5 @@
-"""Sensores digitales (ISA-5.1): presostatos, flujostatos, termostatos, interruptores de nivel
-y elementos de operador (pulsador, selector, seta de emergencia).
+"""Sensores digitales (ISA-5.1): presostatos, flujostatos, termostatos, interruptores de nivel,
+elementos de operador (pulsador, selector, seta de emergencia) y entrada digital genérica (DI).
 
 Cadena de señal (en este orden):
   proceso → condición lógica con histéresis ("disparado"/"pulsado")
@@ -18,13 +18,15 @@ Polaridad y direcciones concretas son del mapping; aquí solo el comportamiento 
 
 import math
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.domain.components import ID_PATTERN
 
-DigitalKind = Literal["PSH", "PSL", "FSH", "FSL", "LSH", "LSL", "TSH", "TSL", "PB", "SS", "ES"]
+DigitalKind = Literal[
+    "PSH", "PSL", "FSH", "FSL", "LSH", "LSL", "TSH", "TSL", "PB", "SS", "ES", "DI"
+]  # fmt: skip
 Contact = Literal["NO", "NC"]
 DigitalLineFault = Literal["none", "open_circuit", "short_circuit"]
 DigitalFault = Literal["none", "stuck_inactive", "stuck_active"]
@@ -33,7 +35,7 @@ DigitalFault = Literal["none", "stuck_inactive", "stuck_active"]
 @dataclass(frozen=True)
 class DigitalKindInfo:
     description: str
-    variable: str | None  # None = elemento de operador (sin variable de proceso)
+    variable: str | None  # None = operador o genérica (sin variable de proceso)
     unit: str | None
     targets: frozenset[str]
     high: bool = True  # True: dispara al subir; False: al bajar
@@ -100,7 +102,15 @@ KIND_INFO: dict[str, DigitalKindInfo] = {
     "PB": DigitalKindInfo("Pulsador (momentáneo)", None, None, frozenset()),
     "SS": DigitalKindInfo("Selector / interruptor (mantenido)", None, None, frozenset()),
     "ES": DigitalKindInfo("Seta de emergencia", None, None, frozenset(), default_contact="NC"),
+    "DI": DigitalKindInfo("Entrada digital genérica (estado propio)", None, None, frozenset()),
 }
+
+
+def digital_plant_input(sensor_id: str, kind: str, name: str | None = None) -> "DigitalSensor":
+    """Entrada digital de planta recién creada: en reposo y con el contacto propio de su tipo."""
+    if KIND_INFO[kind].variable is not None:
+        raise ValueError(f"{kind} no puede ser una entrada de planta (necesita medir un equipo)")
+    return DigitalSensor(id=sensor_id, name=name or sensor_id, kind=cast(DigitalKind, kind))
 
 
 class DigitalSensor(BaseModel):
@@ -125,7 +135,9 @@ class DigitalSensor(BaseModel):
     contact: Contact | None = Field(
         default=None, description="NO/NC; por defecto NC en ES y NO en el resto"
     )
-    initial_state: bool = Field(default=False, description="Estado inicial (elementos de operador)")
+    initial_state: bool = Field(
+        default=False, description="Estado inicial (entradas sin equipo medido)"
+    )
     mode: Literal["process", "forced"] = Field(
         default="process", description="forced: la condición se fija a forced_value"
     )
@@ -150,6 +162,7 @@ class DigitalSensor(BaseModel):
 
     @property
     def is_operator(self) -> bool:
+        """Sin variable de proceso: su estado lo pone el usuario (operador o genérica)."""
         return self.info.variable is None
 
     @property
@@ -160,16 +173,16 @@ class DigitalSensor(BaseModel):
     def _check(self) -> "DigitalSensor":
         if self.is_operator:
             if self.port is not None:
-                raise ValueError(f"{self.kind} es un elemento de operador: sin port")
+                raise ValueError(f"{self.kind} no mide ningún equipo: sin port")
             if self.target is not None or self.setpoint is not None:
-                raise ValueError(f"{self.kind} es un elemento de operador: sin target ni setpoint")
+                raise ValueError(f"{self.kind} no mide ningún equipo: sin target ni setpoint")
             if self.hysteresis != 0.0:
                 raise ValueError(f"{self.kind} no admite histéresis")
         else:
             if self.target is None or self.setpoint is None:
                 raise ValueError(f"{self.kind} exige target y setpoint")
             if self.initial_state:
-                raise ValueError("initial_state solo aplica a elementos de operador")
+                raise ValueError("initial_state solo aplica a entradas sin equipo medido")
             if self.info.unit in ("m", "K") and self.setpoint < 0:
                 raise ValueError(f"{self.kind}: setpoint no puede ser negativo")
             if self.info.unit == "Pa" and self.setpoint <= 0:

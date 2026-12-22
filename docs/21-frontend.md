@@ -15,7 +15,7 @@
 
 | Pantalla | Qué hace |
 |---|---|
-| Equipos | filtros (tipo, nombre, ID, estado), lista numerada, cabecera (tipo, fluido, puertos, estado por validación, nº de señales/sensores/conexiones), pestañas Señales · Parámetros · Sensores · Conexiones, alta desde plantilla y borrado con confirmación |
+| Equipos | filtros (tipo, nombre, ID, estado), lista numerada, cabecera (tipo, fluido, puertos, estado por validación, nº de señales/sensores/conexiones), pestañas Señales · Parámetros · Sensores · Conexiones, alta desde plantilla, duplicado («Duplicar…», doc 34) y borrado con confirmación (botón o tecla Supr; Ctrl/Mayús + clic para varios) |
 | Mapping PLC | revisión y huella, mapeadas/sin mapear, dirección en notación Siemens (M0.0, MW10, DB1.DBX0.0…) |
 | Simulación | control del runner, cadencia y velocidad, órdenes manuales (BOOL/REAL), señales hacia el PLC con calidad, eventos |
 

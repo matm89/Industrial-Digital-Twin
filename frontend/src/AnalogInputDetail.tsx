@@ -25,7 +25,7 @@ function show(key: string, value: Json | undefined): string {
   return typeof value === "object" ? JSON.stringify(value) : String(value);
 }
 
-function address(m: SignalMapping): string {
+export function address(m: SignalMapping): string {
   if (m.transport === "opcua") return m.node_id ?? "";
   if (m.transport === "plcsim") return m.symbol ?? "";
   return m.area === "DB" ? `DB${m.db_number}.DBB${m.byte_offset}` : `MB${m.byte_offset}`;

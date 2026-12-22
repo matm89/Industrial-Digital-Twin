@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "react";
 import { api, describeError } from "../api";
 import { AnalogInputDetail, type AnalogTab } from "../AnalogInputDetail";
+import { DigitalInputDetail } from "../DigitalInputDetail";
+import { DuplicateDialog } from "../DuplicateDialog";
 import { ParamsEditor } from "../ParamsEditor";
 import { SensorDialog } from "../SensorDialog";
 import { HelpButton } from "../help";
@@ -22,12 +24,16 @@ import type {
 } from "../types";
 
 const FLUIDS: Record<string, string> = { water: "Agua", h2: "Hidrógeno (H2)", air: "Aire" };
-// Las entradas analógicas de planta (sin equipo medido: valor de proceso simulado que lee el PLC)
+// Las entradas de planta (sin equipo medido: valor o estado propio que lee el PLC)
 // son componentes en sí y se listan junto a los equipos.
 const AI_KIND = "analog_input";
 const AI_LABEL = "Entrada analógica";
 const aiKey = (id: string) => `ai:${id}`;
+const DI_KIND = "digital_input";
+const DI_LABEL = "Entrada digital";
+const diKey = (id: string) => `di:${id}`;
 type Row = { key: string; id: string; name: string; kind: string; typeLabel: string };
+type DeleteTarget = { key: string; id: string; name: string; remove: () => Promise<unknown> };
 type DetailTab = "signals" | "params" | "sensors" | "connections";
 type State = "ok" | "warn" | "bad";
 
@@ -70,7 +76,10 @@ export function EquipmentPage() {
   const [applied, setApplied] = useState({ type: "", name: "", id: "", state: "" });
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
+  // Selección de la lista (Ctrl/Mayús + clic añaden filas); `selected` es la fila cuya ficha se ve.
+  const [picked, setPicked] = useState<string[]>([]);
   const [deleting, setDeleting] = useState(false);
+  const [duplicating, setDuplicating] = useState(false);
   const [tab, setTab] = useState<DetailTab>("signals");
   const [aiTab, setAiTab] = useState<AnalogTab>("params");
   const [schemas, setSchemas] = useState<Schemas | null>(null);
@@ -111,6 +120,10 @@ export function EquipmentPage() {
         key: aiKey(s.id), id: s.id, name: s.name, kind: AI_KIND,
         typeLabel: `${AI_LABEL} · ${optionLabel("kind", s.kind)}`,
       })),
+      ...plant.digital_sensors.filter((s) => !s.target).map((s) => ({
+        key: diKey(s.id), id: s.id, name: s.name, kind: DI_KIND,
+        typeLabel: `${DI_LABEL} · ${optionLabel("kind", s.kind)}`,
+      })),
     ];
     return all.filter(
       (r) =>
@@ -123,10 +136,63 @@ export function EquipmentPage() {
 
   const current = plant?.components.find((c) => c.id === selected) ?? null;
   const currentAi = selected?.startsWith("ai:") ? plant?.sensors.find((s) => aiKey(s.id) === selected) ?? null : null;
+  const currentDi = selected?.startsWith("di:") ? plant?.digital_sensors.find((s) => diKey(s.id) === selected) ?? null : null;
 
   function search() {
     setApplied({ type: fType, name: fName, id: fId, state: fState });
+    setPicked([]); // que Supr no alcance a filas que el filtro ha ocultado
   }
+
+  function selectOnly(key: string | null) {
+    setSelected(key);
+    setPicked(key === null ? [] : [key]);
+  }
+
+  function clickRow(key: string, e: MouseEvent) {
+    if (e.shiftKey && selected) {
+      const from = rows.findIndex((r) => r.key === selected);
+      const to = rows.findIndex((r) => r.key === key);
+      if (from >= 0) {
+        setPicked(rows.slice(Math.min(from, to), Math.max(from, to) + 1).map((r) => r.key));
+        return; // la ficha (y el ancla del rango) no cambian
+      }
+    }
+    if (e.ctrlKey || e.metaKey) {
+      const next = picked.includes(key) ? picked.filter((k) => k !== key) : [...picked, key];
+      setPicked(next);
+      setSelected(next.includes(key) ? key : (next[next.length - 1] ?? null));
+      return;
+    }
+    selectOnly(key);
+  }
+
+  // Sin selección en la lista (p. ej. tras filtrar) se elimina el equipo de la ficha abierta.
+  const targetKeys = picked.length > 0 ? picked : selected ? [selected] : [];
+  const targets: DeleteTarget[] = targetKeys.flatMap((key): DeleteTarget[] => {
+    const component = plant?.components.find((c) => c.id === key);
+    if (component) return [{ key, id: component.id, name: component.name, remove: () => api.deleteComponent(component.id) }];
+    const input = plant?.sensors.find((s) => !s.target && aiKey(s.id) === key);
+    if (input) return [{ key, id: input.id, name: input.name, remove: () => removeInput(input.id, false) }];
+    const digital = plant?.digital_sensors.find((s) => !s.target && diKey(s.id) === key);
+    return digital ? [{ key, id: digital.id, name: digital.name, remove: () => removeInput(digital.id, true) }] : [];
+  });
+  const canDelete = targets.length > 0;
+  // Se duplica de uno en uno: cada copia necesita su propio id.
+  const source = targets.length === 1 ? targets[0] : null;
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== "Delete" || e.repeat || e.ctrlKey || e.shiftKey || e.altKey || e.metaKey) return;
+      // Escribiendo en un campo o con un diálogo abierto, Supr no borra equipos.
+      const el = e.target instanceof HTMLElement ? e.target : null;
+      if (el?.isContentEditable || el?.closest("input, textarea, select")) return;
+      if (!canDelete || document.querySelector(".overlay")) return;
+      e.preventDefault();
+      setDeleting(true);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [canDelete]);
 
   return (
     <div className="page">
@@ -150,6 +216,7 @@ export function EquipmentPage() {
                 <option key={t.kind} value={t.kind}>{t.label}</option>
               ))}
               <option value={AI_KIND}>{AI_LABEL}</option>
+              <option value={DI_KIND}>{DI_LABEL}</option>
             </select>
           </Filter>
           <Filter label="Nombre">
@@ -177,7 +244,12 @@ export function EquipmentPage() {
             </thead>
             <tbody>
               {rows.map((r, i) => (
-                <tr key={r.key} className={`click${r.key === selected ? " sel" : ""}`} onClick={() => setSelected(r.key)}>
+                <tr
+                  key={r.key}
+                  className={`click${r.key === selected || picked.includes(r.key) ? " sel" : ""}`}
+                  onMouseDown={(e) => { if (e.shiftKey) e.preventDefault(); /* no seleccionar texto */ }}
+                  onClick={(e) => clickRow(r.key, e)}
+                >
                   <td className="num">{i + 1}</td>
                   <td>{r.name}</td>
                   <td className="mono">{r.id}</td>
@@ -192,11 +264,26 @@ export function EquipmentPage() {
 
       <section className="main">
         <div className="detail-title">
-          {currentAi ? AI_LABEL : "Equipo"}
+          {currentAi ? AI_LABEL : currentDi ? DI_LABEL : "Equipo"}
           <span className="title-actions">
             <HelpButton title="Cómo configurar los equipos" topics={EQUIPMENT_GUIDE} initial="pasos" />
-            {(current || currentAi) && (
-              <button className="btn danger" onClick={() => setDeleting(true)}>Eliminar</button>
+            {source && (
+              <button
+                className="btn"
+                title="Crear un equipo parecido con la misma configuración y otro ID"
+                onClick={() => setDuplicating(true)}
+              >
+                Duplicar…
+              </button>
+            )}
+            {canDelete && (
+              <button
+                className="btn danger"
+                title="Eliminar lo seleccionado en la lista (tecla Supr). Ctrl o Mayús + clic seleccionan varios."
+                onClick={() => setDeleting(true)}
+              >
+                {targets.length > 1 ? `Eliminar (${targets.length})` : "Eliminar"}
+              </button>
             )}
           </span>
         </div>
@@ -204,6 +291,18 @@ export function EquipmentPage() {
         {currentAi && plant ? (
           <AnalogInputDetail
             sensorId={currentAi.id}
+            plant={plant}
+            signals={signals}
+            issues={issues}
+            schemas={schemas}
+            tab={aiTab}
+            setTab={setAiTab}
+            onChanged={reload}
+          />
+        ) : currentDi && plant ? (
+          <DigitalInputDetail
+            key={currentDi.id}
+            sensorId={currentDi.id}
             plant={plant}
             signals={signals}
             issues={issues}
@@ -233,79 +332,102 @@ export function EquipmentPage() {
       {adding && (
         <AddDialog
           onClose={() => setAdding(false)}
-          onDone={async (id, analogInput) => {
+          onDone={async (id, input) => {
             setAdding(false);
             await reload();
-            if (analogInput) setAiTab("params");
-            setSelected(analogInput ? aiKey(id) : id);
+            if (input) setAiTab("params");
+            selectOnly(input === "analog" ? aiKey(id) : input === "digital" ? diKey(id) : id);
           }}
         />
       )}
-      {deleting && currentAi && (
-        <Modal
-          title="Eliminar entrada analógica"
-          onClose={() => setDeleting(false)}
-          footer={
-            <>
-              <button className="btn" onClick={() => setDeleting(false)}>Cancelar</button>
-              <button
-                className="btn danger"
-                onClick={async () => {
-                  try {
-                    const view = await api.mapping();
-                    if (view.mapping.mappings.some((m) => m.signal_id === currentAi.id)) {
-                      await api.deleteMapping(currentAi.id);
-                    }
-                    await api.deleteSensor(false, currentAi.id);
-                    setSelected(null);
-                    setError(null);
-                  } catch (e) {
-                    setError(describeError(e));
-                  }
-                  setDeleting(false);
-                  await reload();
-                }}
-              >
-                Eliminar
-              </button>
-            </>
-          }
-        >
-          ¿Eliminar la entrada <b>{currentAi.name}</b> (<span className="mono">{currentAi.id}</span>)? También se
-          quita su mapping al PLC.
-        </Modal>
+      {duplicating && source && plant && (
+        <DuplicateDialog
+          source={source}
+          plant={plant}
+          onClose={() => setDuplicating(false)}
+          onDone={async (id) => {
+            setDuplicating(false);
+            await reload();
+            const prefix = /^(ai|di):/.exec(source.key)?.[0] ?? "";
+            selectOnly(prefix + id);
+          }}
+        />
       )}
-      {deleting && current && (
-        <Modal
-          title="Eliminar equipo"
+      {deleting && canDelete && (
+        <DeleteDialog
+          targets={targets}
           onClose={() => setDeleting(false)}
-          footer={
-            <>
-              <button className="btn" onClick={() => setDeleting(false)}>Cancelar</button>
-              <button
-                className="btn danger"
-                onClick={async () => {
-                  try {
-                    await api.deleteComponent(current.id);
-                    setSelected(null);
-                    setError(null);
-                  } catch (e) {
-                    setError(describeError(e));
-                  }
-                  setDeleting(false);
-                  await reload();
-                }}
-              >
-                Eliminar
-              </button>
-            </>
-          }
-        >
-          ¿Eliminar <b>{current.name}</b> (<span className="mono">{current.id}</span>)? Si tiene conexiones o
-          sensores, el servidor lo rechazará.
-        </Modal>
+          onDone={async (failed) => {
+            setDeleting(false);
+            await reload();
+            setPicked(failed.map((f) => f.key));
+            setSelected(failed[0]?.key ?? null);
+            if (failed.length > 0) setError(`No se ha podido eliminar: ${failed.map((f) => `${f.id} (${f.reason})`).join("; ")}`);
+          }}
+        />
       )}
     </div>
+  );
+}
+
+/** Quita la entrada de planta y su mapping al PLC. */
+async function removeInput(id: string, digital: boolean) {
+  const view = await api.mapping();
+  if (view.mapping.mappings.some((m) => m.signal_id === id)) await api.deleteMapping(id);
+  await api.deleteSensor(digital, id);
+}
+
+function DeleteDialog(props: {
+  targets: DeleteTarget[];
+  onClose: () => void;
+  /** Equipos que el servidor no ha dejado eliminar, con el motivo. */
+  onDone: (failed: { key: string; id: string; reason: string }[]) => void | Promise<void>;
+}) {
+  const { targets, onClose } = props;
+  const [busy, setBusy] = useState(false);
+  const many = targets.length > 1;
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !busy) onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [busy, onClose]);
+
+  async function submit() {
+    setBusy(true);
+    const failed: { key: string; id: string; reason: string }[] = [];
+    for (const t of targets) {
+      try {
+        await t.remove();
+      } catch (e) {
+        failed.push({ key: t.key, id: t.id, reason: describeError(e) });
+      }
+    }
+    await props.onDone(failed);
+  }
+
+  return (
+    <Modal
+      title={many ? `Eliminar ${targets.length} equipos` : "Eliminar equipo"}
+      onClose={() => { if (!busy) onClose(); }}
+      footer={
+        <>
+          <button className="btn" disabled={busy} onClick={onClose}>Cancelar</button>
+          <button className="btn danger" autoFocus disabled={busy} onClick={() => void submit()}>
+            {busy ? "Eliminando…" : "Eliminar"}
+          </button>
+        </>
+      }
+    >
+      {many ? "¿Eliminar estos equipos?" : "¿Eliminar este equipo?"}
+      <ul style={{ maxHeight: 240, overflowY: "auto" }}>
+        {targets.map((t) => <li key={t.key}><b>{t.name}</b> (<span className="mono">{t.id}</span>)</li>)}
+      </ul>
+      <p className="hint">
+        Los equipos con conexiones o sensores no se eliminan: quítaselos antes. Las entradas analógicas y digitales
+        pierden también su mapping al PLC.
+      </p>
+    </Modal>
   );
 }
 
@@ -452,8 +574,8 @@ function Detail(props: {
               <button className="btn" disabled={!schemas} onClick={() => setSensorDialog("new")}>+ Nuevo sensor</button>
             </div>
             <p className="hint" style={{ margin: "0 10px 6px" }}>
-              Sensores del equipo: miden su proceso simulado. Las entradas analógicas de planta (valor de proceso
-              propio que lee el PLC) se crean con «+» en la lista de equipos.
+              Sensores del equipo: miden su proceso simulado. Las entradas analógicas y digitales de planta (valor
+              o estado propio que lee el PLC) se crean con «+» en la lista de equipos.
             </p>
             <div className="grid-wrap">
               <table className="grid">
@@ -649,11 +771,12 @@ function ConnectionDialog(props: {
 }
 
 const AI_TEMPLATE = "__analog_input__";
+const DI_TEMPLATE = "__digital_input__";
 
 function AddDialog(props: {
   onClose: () => void;
-  /** id creado y si es una entrada analógica (para abrir su ficha). */
-  onDone: (id: string, analogInput: boolean) => void | Promise<void>;
+  /** id creado y si es una entrada de planta (para abrir su ficha). */
+  onDone: (id: string, input: "analog" | "digital" | null) => void | Promise<void>;
 }) {
   const [templates, setTemplates] = useState<Template[]>([]);
   const [templateId, setTemplateId] = useState("");
@@ -666,10 +789,15 @@ function AddDialog(props: {
   const [error, setError] = useState<string | null>(null);
   const [aiKinds, setAiKinds] = useState<[string, string][]>([]);
   const [aiKind, setAiKind] = useState("");
+  const [diKinds, setDiKinds] = useState<[string, string][]>([]);
+  const [diKind, setDiKind] = useState("DI");
 
   useEffect(() => {
     api.sensorKinds()
       .then((k) => setAiKinds(Object.entries(k).filter(([, i]) => i.plant_input).map(([kind]) => [kind, optionLabel("kind", kind)])))
+      .catch((e) => setError(describeError(e)));
+    api.digitalSensorKinds()
+      .then((k) => setDiKinds(Object.entries(k).filter(([, i]) => i.plant_input).map(([kind]) => [kind, optionLabel("kind", kind)])))
       .catch((e) => setError(describeError(e)));
     api.templates().then((t) => {
       setTemplates(t);
@@ -694,12 +822,14 @@ function AddDialog(props: {
   const overrides: Record<string, Json> | undefined = needsFluid ? { fluid } : needsGas ? { gas: fluid, ...(needsVolume ? { volume_m3: Number(volume) } : {}) } : undefined;
 
   const isAi = templateId === AI_TEMPLATE;
+  const isDi = templateId === DI_TEMPLATE;
 
   async function submit() {
     try {
       if (isAi) await api.addAnalogInput(id.trim(), aiKind, name.trim() || undefined);
+      else if (isDi) await api.addDigitalInput(id.trim(), diKind, name.trim() || undefined);
       else await api.addFromTemplate(templateId, id.trim(), name.trim() || undefined, overrides);
-      await props.onDone(id.trim(), isAi);
+      await props.onDone(id.trim(), isAi ? "analog" : isDi ? "digital" : null);
     } catch (e) {
       setError(describeError(e));
     }
@@ -729,6 +859,7 @@ function AddDialog(props: {
             <option key={t.id} value={t.id}>{t.name}</option>
           ))}
           <option value={AI_TEMPLATE}>{AI_LABEL}</option>
+          <option value={DI_TEMPLATE}>{DI_LABEL}</option>
         </select>
       </Filter>
       {chosen && <p className="hint">{chosen.description}</p>}
@@ -736,6 +867,12 @@ function AddDialog(props: {
         <p className="hint">
           Componente con su propio valor de proceso simulado que lee el PLC para su lógica. Se crea con la escala
           inicial del tipo elegido y un valor simulado; después ajustas sus parámetros en la ficha.
+        </p>
+      )}
+      {isDi && (
+        <p className="hint">
+          Bit con su propio estado que lee el PLC para su lógica, sin medir ningún equipo. Se crea en reposo; después
+          ajustas su estado inicial y su contacto (NA/NC) en la ficha.
         </p>
       )}
       {!isAi && (needsFluid || needsGas) && (
@@ -754,13 +891,20 @@ function AddDialog(props: {
         </Filter>
       )}
       <Filter label="ID">
-        <input value={id} onChange={(e) => setId(e.target.value)} placeholder={isAi ? "p. ej. 03-PT-201" : "p. ej. 03-XV-101"} />
+        <input value={id} onChange={(e) => setId(e.target.value)} placeholder={isAi ? "p. ej. 03-PT-201" : isDi ? "p. ej. 03-ZS-201" : "p. ej. 03-XV-101"} />
       </Filter>
       {isAi && (
         <Filter label="Tipo">
           <select value={aiKind} onChange={(e) => setAiKind(e.target.value)}>
             <option value="">— elige el tipo —</option>
             {aiKinds.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+          </select>
+        </Filter>
+      )}
+      {isDi && (
+        <Filter label="Tipo">
+          <select value={diKind} onChange={(e) => setDiKind(e.target.value)}>
+            {diKinds.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
           </select>
         </Filter>
       )}

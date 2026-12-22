@@ -42,11 +42,22 @@ class Item(Target):
     hidden: bool = False
 
 
+class FreeTag(BaseModel):
+    """Tag del plano que no es ningún equipo: sirve para colocar uno a mano encima (buscador)."""
+
+    tag: str
+    x: float
+    y: float
+
+
 class SynopticView(BaseModel):
     layout: SynopticLayout
     items: list[Item] = Field(description="Equipos con sitio en el plano")
     unplaced: list[Target] = Field(description="Equipos sin sitio: se colocan a mano")
     unknown_tags: list[str] = Field(description="Tags del plano que no son equipos de la planta")
+    free_tags: list[FreeTag] = Field(
+        default_factory=list, description="Esos mismos tags con su posición (para el buscador)"
+    )
 
 
 def targets(plant: Plant) -> list[Target]:
@@ -91,15 +102,16 @@ def build_view(layout: SynopticLayout, plant: Plant) -> SynopticView:
             unplaced.append(t)
     ids = {t.target.lower() for t in targets(plant)}
     loose_ids = {_loose(i) for i in ids}
-    unknown = sorted(
-        {
-            a.tag
-            for a in layout.anchors
-            if (cid := tag_to_id(a.tag) or a.tag).lower() not in ids
-            and _loose(cid) not in loose_ids
-        }
-    )[:500]
-    return SynopticView(layout=layout, items=items, unplaced=unplaced, unknown_tags=unknown)
+    free: dict[str, FreeTag] = {}
+    for a in layout.anchors:
+        cid = tag_to_id(a.tag) or a.tag
+        if cid.lower() not in ids and _loose(cid) not in loose_ids and a.tag not in free:
+            free[a.tag] = FreeTag(tag=a.tag, x=a.x, y=a.y)
+    free_tags = sorted(free.values(), key=lambda f: f.tag)[:500]
+    unknown = [f.tag for f in free_tags]
+    return SynopticView(
+        layout=layout, items=items, unplaced=unplaced, unknown_tags=unknown, free_tags=free_tags
+    )
 
 
-__all__ = ["Item", "SynopticView", "Target", "build_view", "targets"]
+__all__ = ["FreeTag", "Item", "SynopticView", "Target", "build_view", "targets"]

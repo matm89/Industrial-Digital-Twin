@@ -28,7 +28,9 @@ export const OPTION_LABELS: Record<string, Record<string, string>> = {
     PB: "Pulsador",
     SS: "Selector",
     ES: "Seta de emergencia",
+    DI: "Entrada digital genérica",
   },
+  contact: { NO: "NA (1 al activarse)", NC: "NC (0 al activarse)" },
   stop_mode: { ramp: "rampa", immediate: "inmediata" },
   signal: { "4-20mA": "4-20 mA", "0-10V": "0-10 V" },
   fault: {
@@ -47,6 +49,7 @@ export const OPTION_LABELS: Record<string, Record<string, string>> = {
 
 /** Etiquetas [false, true] de los campos lógicos que se editan con desplegable. */
 export const BOOL_LABELS: Record<string, [string, string]> = {
+  initial_state: ["En reposo", "Activada"],
   has_rearm: ["Sin rearme propio (reset_cmd también rearma)", "Con rearme propio (rearm_cmd)"],
   variable_speed: ["Velocidad fija", "Velocidad variable"],
 };
@@ -60,5 +63,7 @@ export const FIELD_LABELS: Record<string, string> = {
   signal: "Señal",
   fault: "Avería",
   line_fault: "Fallo de línea",
+  initial_state: "Estado inicial",
+  contact: "Contacto",
 };
 export const fieldLabel = (key: string): string => FIELD_LABELS[key] ?? key;

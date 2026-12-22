@@ -5,7 +5,17 @@ import { Empty, Message } from "../components";
 import { HelpButton } from "../help";
 import { commandText, commandValue, STATE_LABEL, visualOf, type ScadaData, type Visual, type VisualState } from "../scada";
 import { SCADA_GUIDE } from "./Guides";
-import type { Plant, Signal, SimSignals, SimState, SynopticItem, SynopticTarget, SynopticView, VisionStatus } from "../types";
+import type {
+  Plant,
+  Signal,
+  SimSignals,
+  SimState,
+  SynopticFreeTag,
+  SynopticItem,
+  SynopticTarget,
+  SynopticView,
+  VisionStatus,
+} from "../types";
 
 type Mode = "live" | "edit";
 
@@ -49,6 +59,11 @@ export function ScadaPage() {
   const [zoom, setZoom] = useState(1);
   const [selected, setSelected] = useState<string | null>(null);
   const [placing, setPlacing] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [flash, setFlash] = useState<{ x: number; y: number; n: number } | null>(null);
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -154,6 +169,43 @@ export function ScadaPage() {
     } catch (e) {
       setError(errorText(e));
     }
+  }
+
+  /** Centra el plano en (x, y) (fracciones), acercando el zoom si hace falta, y lo marca. */
+  function focusOn(x: number, y: number) {
+    if (zoomRef.current < 2) setZoom(2);
+    setFlash((f) => ({ x, y, n: (f?.n ?? 0) + 1 }));
+    const scroll = () => {
+      const box = canvasRef.current;
+      const stage = box?.querySelector<HTMLElement>(".scada-stage");
+      if (!box || !stage) return;
+      box.scrollTo({
+        left: stage.offsetLeft + x * stage.offsetWidth - box.clientWidth / 2,
+        top: stage.offsetTop + y * stage.offsetHeight - box.clientHeight / 2,
+        behavior: "smooth",
+      });
+    };
+    // tras aplicar el zoom nuevo
+    requestAnimationFrame(() => requestAnimationFrame(scroll));
+  }
+
+  function pickTarget(target: string) {
+    const it = view?.items.find((i) => i.target === target);
+    setSelected(target);
+    if (it) {
+      focusOn(it.x, it.y);
+      if (it.hidden) setMode("edit");
+    } else {
+      setMode("edit");
+      setPlacing(target);
+    }
+  }
+
+  function placeOnTag(target: string, tag: SynopticFreeTag) {
+    setPlacing(null);
+    setSelected(target);
+    void run(() => api.synopticPlace(target, { x: tag.x, y: tag.y }), `${target} colocado sobre «${tag.tag}» del plano.`);
+    focusOn(tag.x, tag.y);
   }
 
   const scadaData: ScadaData = { plant, signals, sim, data };
@@ -267,13 +319,24 @@ export function ScadaPage() {
         {info && <Message kind="okmsg">{info}</Message>}
         {placing && (
           <Message kind="warnmsg">
-            Haz clic en el plano donde va <b>{placing}</b>.{" "}
+            Haz clic en el plano donde va <b>{placing}</b>
+            {similarTags(placing, view?.free_tags ?? []).length > 0 && (
+              <>
+                {" "}o colócalo sobre un texto parecido del plano:{" "}
+                {similarTags(placing, view?.free_tags ?? []).map((f) => (
+                  <button key={f.tag} className="btn" onClick={() => placeOnTag(placing, f)}>
+                    {f.tag}
+                  </button>
+                ))}
+              </>
+            )}
+            .{" "}
             <button className="btn" onClick={() => setPlacing(null)}>Cancelar</button>
           </Message>
         )}
 
         <div className="scada-body">
-          <div className="scada-canvas">
+          <div className="scada-canvas" ref={canvasRef}>
             {!hasDrawing && (
               <Empty>
                 Carga el P&ID (PDF exportado del CAD, PDF escaneado o imagen) con «Cargar P&ID…». Con un PDF con texto los
@@ -295,6 +358,8 @@ export function ScadaPage() {
                 data={scadaData}
                 selected={selected}
                 onSelect={setSelected}
+                query={query}
+                flash={flash}
                 placing={placing}
                 onPlace={(x, y) => {
                   const t = placing;
@@ -314,6 +379,16 @@ export function ScadaPage() {
           </div>
 
           <aside className="scada-side">
+            {view && hasDrawing && (
+              <SearchBox
+                view={view}
+                query={query}
+                onQuery={setQuery}
+                placing={placing}
+                onPick={pickTarget}
+                onTag={(f) => (placing ? placeOnTag(placing, f) : focusOn(f.x, f.y))}
+              />
+            )}
             {sel ? (
               <ItemPanel
                 item={sel}
@@ -430,6 +505,8 @@ function Drawing(props: {
   data: ScadaData;
   selected: string | null;
   onSelect: (t: string | null) => void;
+  query: string;
+  flash: { x: number; y: number; n: number } | null;
   placing: string | null;
   onPlace: (x: number, y: number) => void;
   onMove: (t: string, x: number, y: number) => void;
@@ -506,11 +583,21 @@ function Drawing(props: {
                 s={base * item.scale}
                 visual={visualOf(item, props.data)}
                 selected={props.selected === item.target}
+                match={props.query.trim() ? (matches(item, props.query) ? "match" : "dim") : null}
                 edit={props.mode === "edit"}
                 onPointerDown={(e) => down(e, item)}
               />
             );
           })}
+          {props.flash && (
+            <circle
+              key={props.flash.n}
+              className="scada-flash"
+              cx={props.flash.x * size.w}
+              cy={props.flash.y * size.h}
+              r={base * 3}
+            />
+          )}
         </svg>
       )}
     </div>
@@ -524,6 +611,7 @@ function Symbol(props: {
   s: number;
   visual: Visual;
   selected: boolean;
+  match: "match" | "dim" | null;
   edit: boolean;
   onPointerDown: (e: ReactPointerEvent) => void;
 }) {
@@ -535,7 +623,7 @@ function Symbol(props: {
   const labelY = s * 1.55;
   return (
     <g
-      className={`sy sy-${state}${props.selected ? " sel" : ""}${props.edit ? " edit" : ""}${item.hidden ? " hid" : ""}`}
+      className={`sy sy-${state}${props.selected ? " sel" : ""}${props.edit ? " edit" : ""}${item.hidden ? " hid" : ""}${props.match ? ` ${props.match}` : ""}`}
       transform={`translate(${props.x} ${props.y})`}
       onPointerDown={props.onPointerDown}
       onClick={(e) => e.stopPropagation()}
@@ -739,5 +827,101 @@ function ItemPanel(props: {
         </>
       )}
     </>
+  );
+}
+
+// ─────────────────────────────── buscador ───────────────────────────────
+
+const loose = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+function matches(t: SynopticTarget, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return (
+    t.target.toLowerCase().includes(q) ||
+    t.name.toLowerCase().includes(q) ||
+    (loose(q) !== "" && loose(t.target).includes(loose(q))) ||
+    KIND_LABEL[t.kind].toLowerCase().includes(q)
+  );
+}
+
+/** Textos del plano que se parecen al tag del equipo (mismo número de lazo): XV-101 → XV-101A, 101-XV… */
+export function similarTags(target: string, free: SynopticFreeTag[]): SynopticFreeTag[] {
+  const runs: string[] = target.match(/\d+/g) ?? [];
+  const num = runs.sort((a, b) => b.length - a.length)[0];
+  const letters = target.replace(/[^A-Za-z]/g, "").toLowerCase();
+  if (!num) return [];
+  return free
+    .filter((f) => (f.tag.match(/\d+/g) ?? ([] as string[])).includes(num))
+    .map((f) => {
+      const fl = f.tag.replace(/[^A-Za-z]/g, "").toLowerCase();
+      const score = (fl === letters ? 0 : fl.includes(letters) || letters.includes(fl) ? 1 : 2) + Math.abs(f.tag.length - target.length) / 10;
+      return { f, score };
+    })
+    .sort((a, b) => a.score - b.score)
+    .slice(0, 5)
+    .map((x) => x.f);
+}
+
+function SearchBox(props: {
+  view: SynopticView;
+  query: string;
+  onQuery: (q: string) => void;
+  placing: string | null;
+  onPick: (target: string) => void;
+  onTag: (f: SynopticFreeTag) => void;
+}) {
+  const { view, query } = props;
+  const q = query.trim();
+  const all: (SynopticTarget & { where: "placed" | "hidden" | "unplaced" })[] = [
+    ...view.items.map((i) => ({ ...i, where: i.hidden ? ("hidden" as const) : ("placed" as const) })),
+    ...view.unplaced.map((t) => ({ ...t, where: "unplaced" as const })),
+  ];
+  const found = q ? all.filter((t) => matches(t, q)) : [];
+  const tags = q ? (view.free_tags ?? []).filter((f) => loose(f.tag).includes(loose(q)) || f.tag.toLowerCase().includes(q.toLowerCase())) : [];
+  const WHERE = { placed: ["en el plano", "ok"], hidden: ["oculto", ""], unplaced: ["sin colocar", "warn"] } as const;
+  return (
+    <div className="scada-search">
+      <input
+        type="search"
+        placeholder="Buscar equipo: tag o nombre (p. ej. XV-101)"
+        value={query}
+        onChange={(e) => props.onQuery(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && found.length > 0) props.onPick(found[0].target);
+          if (e.key === "Escape") props.onQuery("");
+        }}
+      />
+      {q && (
+        <div className="scada-results">
+          {found.length === 0 && tags.length === 0 && <p className="hint">Nada coincide con «{q}».</p>}
+          {found.slice(0, 30).map((t) => (
+            <button
+              key={t.target}
+              className="scada-result"
+              title={t.where === "unplaced" ? "Pulsa y luego haz clic en el plano para colocarlo" : "Pulsa para verlo en el plano"}
+              onClick={() => props.onPick(t.target)}
+            >
+              <b className="mono">{t.target}</b> <span className="hint">{t.name !== t.target ? t.name : KIND_LABEL[t.kind]}</span>
+              <span className={`chip ${WHERE[t.where][1]}`}>{t.where === "unplaced" ? "colocar" : WHERE[t.where][0]}</span>
+            </button>
+          ))}
+          {found.length > 30 && <p className="hint">… y {found.length - 30} más: afina la búsqueda.</p>}
+          {tags.length > 0 && (
+            <>
+              <p className="hint">
+                Textos del plano que no son equipos{props.placing ? `: pulsa uno para poner ${props.placing} encima` : " (pulsa para verlo)"}
+              </p>
+              {tags.slice(0, 20).map((f) => (
+                <button key={f.tag} className="scada-result" onClick={() => props.onTag(f)}>
+                  <span className="mono">{f.tag}</span>
+                  <span className="chip">{props.placing ? "colocar aquí" : "ver"}</span>
+                </button>
+              ))}
+            </>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

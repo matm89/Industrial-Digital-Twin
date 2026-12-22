@@ -41,6 +41,7 @@ export interface DigitalSensor {
   target?: string | null;
   setpoint?: number | null;
   contact?: "NO" | "NC" | null;
+  initial_state?: boolean;
   mode: string;
   fault: string;
   line_fault: string;
@@ -411,7 +412,7 @@ export interface OpcUaEndpoint {
 }
 
 // --- importación de equipos (listado de equipos / P&ID) ----------------------------------------
-export type ImportAction = "template" | "analog_input" | "ignore";
+export type ImportAction = "template" | "analog_input" | "digital_input" | "ignore";
 
 export interface ImportRule {
   code: string;
@@ -419,6 +420,7 @@ export interface ImportRule {
   action: ImportAction;
   template_id: string | null;
   analog_kind: string | null;
+  digital_kind: string | null;
   overrides: Record<string, Json>;
   description: string;
 }
@@ -440,6 +442,7 @@ export interface ImportPreviewItem {
   action: ImportAction | null;
   template_id: string | null;
   analog_kind: string | null;
+  digital_kind: string | null;
   overrides: Record<string, Json>;
   status: ImportStatus;
   message: string;
@@ -486,9 +489,10 @@ export interface VisionStatus {
 export interface ImportApplyItem {
   id: string;
   name: string;
-  action: "template" | "analog_input";
+  action: "template" | "analog_input" | "digital_input";
   template_id?: string | null;
   analog_kind?: string | null;
+  digital_kind?: string | null;
   overrides?: Record<string, Json>;
 }
 
@@ -496,6 +500,7 @@ export interface ImportApplyResult {
   created: string[];
   components: number;
   analog_inputs: number;
+  digital_inputs: number;
 }
 
 // ───────────── Vista SCADA (sinóptico sobre el P&ID) ─────────────
@@ -532,11 +537,19 @@ export interface SynopticItem extends SynopticTarget {
   hidden: boolean;
 }
 
+/** Tag del plano que no es ningún equipo de la planta, con su posición. */
+export interface SynopticFreeTag {
+  tag: string;
+  x: number;
+  y: number;
+}
+
 export interface SynopticView {
   layout: SynopticLayout;
   items: SynopticItem[];
   unplaced: SynopticTarget[];
   unknown_tags: string[];
+  free_tags?: SynopticFreeTag[];
 }
 
 export interface SynopticLocateResult {

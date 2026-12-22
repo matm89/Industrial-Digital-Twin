@@ -68,6 +68,9 @@ Los cambios exigen la cabecera anti-CSRF y Host loopback (doc 26).
 - Órdenes: las señales `command` del equipo; se muestra el valor que el gemelo **leyó del PLC**
   en el último paso (`stats.plc_commands`). Sin conexión o sin mapping: «sin orden del PLC».
 - Valores en la unidad preferida del usuario (`units.ts`).
+- **Buscador** en el panel lateral: filtra equipos (colocados, ocultos y sin colocar) y
+  `free_tags` (tags del plano que no son equipos, con su posición). Centra y marca con zoom el
+  elegido; un equipo sin colocar se coloca con un clic o sobre un texto parecido (mismo número).
 - Arriba, el aviso «¿Hace falta IA?» con «Cómo configurar la IA» (pasos + `AiSettingsPanel`,
   compartido con el importador). Guía «ⓘ Cómo configurar» con los colores.
 

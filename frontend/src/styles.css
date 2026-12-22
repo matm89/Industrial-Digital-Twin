@@ -280,3 +280,15 @@ table.kv td { padding: 2px 0; word-break: break-all; }
 .chip.st-moving, .chip.st-alarm { background: #fff1d6; color: #7a5300; }
 .chip.st-fault { background: #fbe0de; color: #8f241f; }
 .chip.st-bad { background: #f6e0f2; color: #7a1d6a; }
+/* buscador de la vista SCADA */
+.scada-search { position: sticky; top: 0; background: #fff; padding: 8px 0 6px; z-index: 1; border-bottom: 1px solid var(--line); }
+.scada-search input { width: 100%; box-sizing: border-box; padding: 5px 8px; font-size: 12px; }
+.scada-results { max-height: 45vh; overflow: auto; margin-top: 4px; }
+.scada-result { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; border: 0; background: none; padding: 4px 4px; cursor: pointer; font: inherit; font-size: 12px; }
+.scada-result:hover { background: var(--tint); }
+.scada-result .hint { flex: 1; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scada-result .chip { margin-left: auto; }
+.sy.dim { opacity: .2; }
+.sy.match .sy-hit { fill: rgba(224, 138, 0, .18); stroke: #e08a00; stroke-width: 1.5; }
+.scada-flash { fill: none; stroke: #e08a00; stroke-width: 4; pointer-events: none; animation: scada-flash 1.6s ease-out 2 forwards; }
+@keyframes scada-flash { from { opacity: 1; transform-box: fill-box; transform-origin: center; transform: scale(.3); } to { opacity: 0; transform-box: fill-box; transform-origin: center; transform: scale(1); } }

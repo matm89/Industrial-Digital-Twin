@@ -190,7 +190,8 @@ export function visualOf(item: SynopticItem, d: ScadaData): Visual {
       const details2: [string, string][] = [["Contacto", active ? "1" : "0"]];
       if (r.fault && r.fault !== "none") details2.push(["Avería", r.fault]);
       return {
-        state: r.fault && r.fault !== "none" ? "bad" : active ? "alarm" : "off",
+        // Una entrada genérica activa no es una alarma: solo está a 1.
+        state: r.fault && r.fault !== "none" ? "bad" : active ? (item.subkind === "DI" ? "on" : "alarm") : "off",
         status: active ? "activo" : "reposo",
         values: [active ? "1" : "0"],
         fill: null,
